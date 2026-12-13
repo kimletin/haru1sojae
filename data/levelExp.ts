@@ -1,13 +1,8 @@
-/** 서비스가 다루는 레벨 구간의 하한. 이 아래는 효율·경험치 정보를 제공하지 않는다. */
-export const MIN_LEVEL = 260;
-/** 만렙. LEVEL_EXP[MAX_LEVEL]은 required를 MAX_SAFE_INTEGER로 둬 "그 위가 없음"을 나타낸다. */
-export const MAX_LEVEL = 300;
-/** 표에 행이 생기는 레벨 목록(만렙 직전까지). 레벨 입력·목표 레벨 검증도 이 범위를 쓴다. */
-export const LEVELS: number[] =
-  Array.from({ length: MAX_LEVEL - MIN_LEVEL }, (_, i) => i + MIN_LEVEL);
-
-// ⚠️ 위 두 상수는 **서비스 전체의 레벨 범위**에만 쓴다.
-//    메카베리 280처럼 컨텐츠별 사용 가능 레벨은 각 컨텐츠에 하드코딩한 그대로 둔다.
+// 레벨 범위(MIN_LEVEL · MAX_LEVEL · LEVELS)는 data/levelRange.ts에 있다 — 아래 REQUIRED가 비면
+// 이 파일이 throw 하는데, 그래도 범위는 읽을 수 있어야 scripts/verify-levels.mts가 돈다.
+// 앱 코드는 전부 '@/data/levelExp'에서 가져오므로 그대로 다시 내보낸다.
+import { MIN_LEVEL, MAX_LEVEL, LEVELS } from './levelRange';
+export { MIN_LEVEL, MAX_LEVEL, LEVELS };
 
 // 레벨별 필요 경험치, 전 구간 대비 증가율, 누적 경험치, 비율
 export interface LevelExpData {
@@ -59,10 +54,17 @@ function buildLevelExp(): Record<number, LevelExpData> {
   let prevRequired = REQUIRED_BELOW_MIN;
   let cumulative = CUMULATIVE_BELOW_MIN;
 
+  // 만렙을 올릴 때 REQUIRED 채우는 걸 빠뜨리면 빈 표가 조용히 나가므로 여기서 막는다.
+  // 하나씩 알리면 고치고 다시 돌리길 반복해야 해서 빠진 레벨을 모아 한 번에 알린다.
+  const missing = LEVELS.filter(lv => REQUIRED[lv] == null);
+  if (missing.length > 0) {
+    throw new Error(
+      `data/levelExp.ts: REQUIRED에 ${missing.length}개 레벨이 없습니다 — ${missing.join(', ')}`,
+    );
+  }
+
   for (let lv = MIN_LEVEL; lv < MAX_LEVEL; lv++) {
     const required = REQUIRED[lv];
-    // 만렙을 올릴 때 REQUIRED 채우는 걸 빠뜨리면 빈 표가 조용히 나가므로 여기서 막는다
-    if (required == null) throw new Error(`data/levelExp.ts: REQUIRED에 Lv.${lv}이 없습니다`);
     cumulative += required;
     // 기존 표가 증가율을 0.01 · 0.1 · 1.22처럼 소수 둘째 자리로 적어 두었다
     const increase = Math.round((required / prevRequired - 1) * 100) / 100;
