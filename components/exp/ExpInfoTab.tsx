@@ -3,7 +3,7 @@
 import CardHeader from '@/components/ui/CardHeader';
 
 import { useRef, useEffect } from 'react';
-import { LEVEL_EXP, MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
+import { LEVEL_EXP, LEVELS, MIN_LEVEL } from '@/data/levelExp';
 import type { MobGroup } from '@/types';
 import Num from '@/components/ui/Num';
 import { PENALTY_SEGMENTS, PENALTY_CAP_LEVEL, type PenaltySegment } from '@/data/expPenalty';
@@ -21,7 +21,8 @@ export default function ExpInfoTab({ charLevel, monsterLevel, huntingMobs, hasCh
     ? mobs.map(m => m.level).filter((v, i, a) => a.indexOf(v) === i)
     : [monsterLevel];
 
-  const levels = Object.keys(LEVEL_EXP).map(Number).sort((a, b) => a - b).filter(lv => lv < MAX_LEVEL);
+  // 만렙 직전까지 전부 — 수치가 아직 없는 레벨은 아래에서 '-'로 그린다
+  const levels = LEVELS;
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLTableRowElement>(null);
@@ -71,8 +72,12 @@ export default function ExpInfoTab({ charLevel, monsterLevel, huntingMobs, hasCh
                       {lv}
                       {isMe && <span className="ml-1.5 text-xs bg-orange-500 dark:bg-orange-700 text-white px-1.5 py-0.5 rounded-full">나</span>}
                     </td>
-                    <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-700 dark:text-zinc-300')}><Num n={d.required} /></td>
-                    <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-600 dark:text-zinc-400')}>{'+'+(d.increase*100).toFixed(0)+'%'}</td>
+                    <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-700 dark:text-zinc-300')}>
+                      {d ? <Num n={d.required} /> : <span className="text-gray-300 dark:text-zinc-600">-</span>}
+                    </td>
+                    <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-600 dark:text-zinc-400')}>
+                      {d?.increase != null ? '+' + (d.increase * 100).toFixed(0) + '%' : <span className="text-gray-300 dark:text-zinc-600">-</span>}
+                    </td>
                   </tr>
                 );
               })}

@@ -128,6 +128,9 @@ export default function BlueberrySimulator({ charLevel, hasCharacter, todayExpRa
             let reason: string | null = null;
             if (blueSimLevel === '' || isNaN(lv)) reason = '레벨을 입력해주세요';
             else if (lv < MIN_LEVEL || lv > MAX_LEVEL - 1) reason = '레벨이 올바르지 않아요';
+            // 수치 미확보 레벨 — 이걸 안 막으면 버튼이 눌리는데 계산이 조용히 빠져나간다.
+            // REQUIRED는 260부터 차례로 채우므로 맨 위 레벨만 보면 그 아래는 다 있다.
+            else if (!LEVEL_EXP[lv]) reason = '아직 수치가 없는 레벨이에요';
             else if (blueSimExpPct !== '' && (isNaN(expPct) || expPct < 0 || expPct > 100)) reason = '경험치%가 올바르지 않아요';
             else if (blueSimMode === '개수') {
               const count = parseInt(blueSimCount);
@@ -137,6 +140,7 @@ export default function BlueberrySimulator({ charLevel, hasCharacter, todayExpRa
               const targetLv = parseInt(blueSimTarget);
               if (blueSimTarget === '' || isNaN(targetLv)) reason = '목표 레벨을 입력해주세요';
               else if (targetLv <= lv || targetLv > MAX_LEVEL) reason = '목표 레벨이 올바르지 않아요';
+              else if (!LEVEL_EXP[targetLv - 1]) reason = '아직 수치가 없는 레벨이에요';
             }
             return (
               <button onClick={handleBlueSimCalc} disabled={!!reason} className="w-full py-2 rounded-lg bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
@@ -203,6 +207,7 @@ export default function BlueberrySimulator({ charLevel, hasCharacter, todayExpRa
             let reason: string | null = null;
             if (blueRevTarget === '' || isNaN(targetLv)) reason = '목표 레벨을 입력해주세요';
             else if (targetLv < MIN_LEVEL + 1 || targetLv > MAX_LEVEL) reason = '목표 레벨이 올바르지 않아요';
+            else if (!LEVEL_EXP[targetLv - 1]) reason = '아직 수치가 없는 레벨이에요';
             else if (blueRevCount === '' || isNaN(count)) reason = '개수를 입력해주세요';
             else if (count < 1 || count > 99) reason = '개수가 올바르지 않아요';
             return (

@@ -2,13 +2,12 @@
 // 실행: npx tsx scripts/verify-levels.mts
 //
 // ── 왜 필요한가 ──
-// 표를 그리는 쪽이 전부 `data[lv] ?? 0` 꼴이라, 레벨이 비어 있으면 에러도 경고도 없이
-// 경험치 0으로 찍힌다. 만렙을 올리고 어느 한 테이블의 수치를 빠뜨리면 그대로 배포된다.
-// (LEVEL_EXP만은 data/levelExp.ts가 직접 throw 하므로 여기 오기 전에 빌드가 멈춘다.)
+// 표는 만렙 직전까지 행을 다 만들고 수치가 없는 칸을 '-'로 그린다. 화면은 멀쩡해 보이므로
+// 어느 테이블의 어느 레벨이 비었는지는 이 스크립트로만 알 수 있다. 빌드는 막지 않는다.
 //
 // 만렙을 올릴 때는 MAX_LEVEL을 먼저 바꾸고 이 스크립트를 돌려서, 채워야 할 목록을 받아 쓴다.
-// 범위는 levelRange에서 직접 가져온다 — levelExp는 REQUIRED가 비면 읽는 순간 throw 하므로
-// 거기서 가져오면 "뭐가 비었나"를 알려주기도 전에 이 스크립트가 죽는다.
+// 범위는 levelRange에서 직접 가져온다 — 그 파일은 아무것도 import 하지 않아야 수치와
+// 무관하게 범위를 읽을 수 있다.
 import { MIN_LEVEL, MAX_LEVEL } from '../data/levelRange';
 import { MONSTER_EXP } from '../data/monsterExp';
 import { DIVE_MAP_EXP } from '../data/vipSauna';
@@ -105,7 +104,7 @@ console.log(`\n  · 몬스터파크 Lv.${MAX_LEVEL - 1} 구역 = ${topZone}`);
 console.log(`    (MONSTER_PARK_ZONES에서 파생 — 새 구역이 생기면 그 배열에만 추가하면 된다)`);
 
 if (missingTotal > 0) {
-  console.log(`\n빈 레벨 ${missingTotal}개. 채우기 전에는 만렙을 올리지 말 것 — 표에 경험치 0으로 찍힌다.`);
+  console.log(`\n빈 레벨 ${missingTotal}개. 표에는 '-'로 그려진다 — 수치를 받는 대로 채우면 된다.`);
   process.exit(1);
 }
 console.log(`\n빈 레벨 없음.`);

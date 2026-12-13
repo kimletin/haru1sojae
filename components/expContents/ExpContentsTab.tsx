@@ -25,8 +25,8 @@ import ExpCouponSimulator from '@/components/expContents/ExpCouponSimulator';
 import MekaberrySimulator from '@/components/expContents/MekaberrySimulator';
 import BlueberrySimulator from '@/components/expContents/BlueberrySimulator';
 import MonsterParkSimulator from '@/components/expContents/MonsterParkSimulator';
-// LEVELS는 LEVEL_EXP 수치가 있는 레벨까지만 온다. 각 표는 여기에 더해 자기 데이터가 있는
-// 레벨만 남긴다 — 만렙이 먼저 오르고 컨텐츠 수치가 나중에 들어오는 구간에서 0짜리 행을 막는다.
+// LEVELS는 만렙 직전까지 전부 온다. 컨텐츠 수치가 아직 없는 레벨은 value를 null로 넘겨
+// 표가 '-'로 그리게 한다 — 0으로 넘기면 "경험치 0인 컨텐츠"라는 없는 정보가 된다.
 import { LEVELS } from '@/data/levelExp';
 
 
@@ -138,9 +138,9 @@ export default function ExpContentsTab({
 
   // newLayout 4종 경험치표 props (인라인 + 모달 공용)
   const splitProps: ExpTableProps | null =
-    selected === 'divemap' ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => dive.data[lv] != null).map(lv => ({ level: lv, value: dive.data[lv], isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
-    : coupon ? { title: coupon.name, valueLabel: '1000개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => coupon.data[lv] != null).map(lv => ({ level: lv, value: coupon.data[lv] * 1000, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
-    : selected === 'farm' ? { title: farm.name, headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => lv >= farm.minLevel && farm.data[lv] != null).map(lv => ({ level: lv, value: farm.data[lv], isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    selected === 'divemap' ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: dive.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    : coupon ? { title: coupon.name, valueLabel: '1000개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: coupon.data[lv] != null ? coupon.data[lv] * 1000 : null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    : selected === 'farm' ? { title: farm.name, headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => lv >= farm.minLevel).map(lv => ({ level: lv, value: farm.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : null;
 
   // 블루베리/메카베리/크림슨 메카베리 농장 팁 콜아웃 (경험치표 위에 표시)

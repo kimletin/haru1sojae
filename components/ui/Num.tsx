@@ -13,17 +13,33 @@ function trimZeros(v: number): string {
 }
 export function fmtNum(n: number): string {
   const abs = Math.abs(n);
+  // 경(1e16)까지 — 만렙 349의 필요 경험치가 4경대라 조에서 멈추면 '41929.35조'가 된다
+  if (abs >= 1e16) return trimZeros(n / 1e16) + '경';
   if (abs >= 1e12) return trimZeros(n / 1e12) + '조';
   if (abs >= 1e8)  return trimZeros(n / 1e8) + '억';
   if (abs >= 1e4)  return trimZeros(n / 1e4) + '만';
   return n.toLocaleString('ko-KR');
 }
 
+/** 툴팁에 뿌리는 전체 숫자.
+ *
+ *  1경쯈부터는 Number.toString()이 '원래 값으로 돌아오는 가장 짧은 표기'를 골라
+ *  끝자리가 바뀜다 (41,929,353,792,547,312 -> ...310). 저장된 값 자체는 정확하므로
+ *  BigInt로 꺼내면 원래 숫자가 그대로 나온다.
+ *  (레벨별 필요 경험치 Lv.340·345~349가 여기 해당한다 — data/levelExp.ts 참고) */
+export function fmtExact(n: number): string {
+  const rounded = Math.round(n);
+  if (!Number.isFinite(rounded)) return String(rounded);
+  // BigInt는 정수가 아니면 던지므로 한도 안까지는 그냥 써온 방식을 유지한다
+  if (Math.abs(rounded) <= Number.MAX_SAFE_INTEGER) return rounded.toLocaleString('ko-KR');
+  return BigInt(rounded).toLocaleString('ko-KR');
+}
+
 export default function Num({ n, className }: NumProps) {
   const abs = Math.abs(n);
   const isAbbreviated = abs >= 1e4;
   const abbreviated = fmtNum(n);
-  const exact = Math.round(n).toLocaleString('ko-KR');
+  const exact = fmtExact(n);
 
   if (!isAbbreviated) {
     return <span className={className}>{abbreviated}</span>;

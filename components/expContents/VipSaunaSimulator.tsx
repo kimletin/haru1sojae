@@ -157,10 +157,14 @@ export default function VipSaunaSimulator({ charLevel, hasCharacter, todayExpRat
             let reason: string | null = null;
             if (vipSimLevel === '' || isNaN(lv)) reason = '레벨을 입력해주세요';
             else if (lv < MIN_LEVEL || lv > MAX_LEVEL - 1) reason = '레벨이 올바르지 않아요';
+            // 수치 미확보 레벨 — 이걸 안 막으면 버튼이 눌리는데 계산이 조용히 빠져나간다.
+            // REQUIRED는 260부터 차례로 채우므로 맨 위 레벨만 보면 그 아래는 다 있다.
+            else if (!LEVEL_EXP[lv]) reason = '아직 수치가 없는 레벨이에요';
             else if (vipSimExpPct !== '' && (isNaN(expPct) || expPct < 0 || expPct > 100)) reason = '경험치%가 올바르지 않아요';
             else if (vipSimMode === '목표') {
               if (vipSimTarget === '' || isNaN(target)) reason = '목표 레벨을 입력해주세요';
               else if (target <= lv || target > MAX_LEVEL) reason = '목표 레벨이 올바르지 않아요';
+              else if (!LEVEL_EXP[target - 1]) reason = '아직 수치가 없는 레벨이에요';
             } else if (vipSimMode === '시간') {
               if ((vipSimHours !== '' && (isNaN(hours) || hours < 0 || hours > 999)) || (vipSimMinutes !== '' && (isNaN(minutes) || minutes < 0 || minutes > 59))) reason = '시간이 올바르지 않아요';
               else if ((hours || 0) === 0 && (minutes || 0) === 0) reason = '시간을 입력해주세요';
@@ -232,6 +236,7 @@ export default function VipSaunaSimulator({ charLevel, hasCharacter, todayExpRat
             let reason: string | null = null;
             if (vipRevTarget === '' || isNaN(targetLv)) reason = '목표 레벨을 입력해주세요';
             else if (targetLv < MIN_LEVEL + 1 || targetLv > MAX_LEVEL) reason = '목표 레벨이 올바르지 않아요';
+            else if (!LEVEL_EXP[targetLv - 1]) reason = '아직 수치가 없는 레벨이에요';
             else if ((vipRevHours !== '' && (isNaN(h) || h < 0 || h > 999)) || (vipRevMinutes !== '' && (isNaN(m) || m < 0 || m > 59))) reason = '시간이 올바르지 않아요';
             else if ((h || 0) === 0 && (m || 0) === 0) reason = '시간을 입력해주세요';
             return (

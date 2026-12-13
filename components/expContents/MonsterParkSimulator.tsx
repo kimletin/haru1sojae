@@ -148,6 +148,9 @@ export default function MonsterParkSimulator({ charLevel, hasCharacter, todayExp
           let reason: string | null = null;
           if (simLevel === '' || isNaN(lv)) reason = '레벨을 입력해주세요';
           else if (lv < MIN_LEVEL || lv > MAX_LEVEL - 1) reason = '레벨이 올바르지 않아요';
+          // 수치 미확보 레벨 — 이걸 안 막으면 버튼이 눌리는데 계산이 조용히 빠져나간다.
+          // REQUIRED는 260부터 차례로 채우므로 맨 위 레벨만 보면 그 아래는 다 있다.
+          else if (!LEVEL_EXP[lv]) reason = '아직 수치가 없는 레벨이에요';
           else if (simExpPct !== '' && (isNaN(expPct) || expPct < 0 || expPct > 100)) reason = '경험치%가 올바르지 않아요';
           else if (simPotionBuff !== '' && (isNaN(buff) || buff < 0 || buff > 100)) reason = '보약%가 올바르지 않아요';
           return (
