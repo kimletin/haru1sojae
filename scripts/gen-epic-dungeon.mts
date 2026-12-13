@@ -48,7 +48,8 @@ const ZONES: Zone[] = EPIC_DUNGEON_ZONES.map(z => {
   return { varName, label: z.zone, multiplier: z.multiplier, minLevel: z.minLevel };
 });
 
-const MAX_LEVEL = 299;
+// 몹 경험치가 있는 데까지 찍는다 — 만렙이 올라도 MONSTER_EXP만 채우면 따라온다
+const MAX_LEVEL = Math.max(...Object.keys(MONSTER_EXP).map(Number));
 
 function pad(n: number, width: number): string {
   return String(n).padStart(width);

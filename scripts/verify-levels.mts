@@ -11,7 +11,7 @@
 // 거기서 가져오면 "뭐가 비었나"를 알려주기도 전에 이 스크립트가 죽는다.
 import { MIN_LEVEL, MAX_LEVEL } from '../data/levelRange';
 import { MONSTER_EXP } from '../data/monsterExp';
-import { VIP_SAUNA_EXP, MVP_RESORT_EXP } from '../data/vipSauna';
+import { DIVE_MAP_EXP } from '../data/vipSauna';
 import { SUPER_EXP_COUPON } from '../data/superExpCoupon';
 import { BLUEBERRY_EXP } from '../data/blueberry';
 import { MEKABERRY_EXP } from '../data/mekaberry';
@@ -43,8 +43,7 @@ try {
 
 const TARGETS: Target[] = [
   { label: 'MONSTER_EXP',           file: 'data/monsterExp.ts',       table: MONSTER_EXP,           from: MIN_LEVEL },
-  { label: 'VIP_SAUNA_EXP',         file: 'data/vipSauna.ts',         table: VIP_SAUNA_EXP,         from: MIN_LEVEL },
-  { label: 'MVP_RESORT_EXP',        file: 'data/vipSauna.ts',         table: MVP_RESORT_EXP,        from: MIN_LEVEL },
+  { label: 'DIVE_MAP_EXP',          file: 'data/vipSauna.ts',         table: DIVE_MAP_EXP,          from: MIN_LEVEL },
   { label: 'SUPER_EXP_COUPON',      file: 'data/superExpCoupon.ts',   table: SUPER_EXP_COUPON,      from: MIN_LEVEL },
   { label: 'BLUEBERRY_EXP',         file: 'data/blueberry.ts',        table: BLUEBERRY_EXP,         from: MIN_LEVEL },
   // 메카베리 계열은 280부터 — 컨텐츠 입장 레벨이라 서비스 범위와 별개다

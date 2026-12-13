@@ -6,7 +6,7 @@ import { useRef, useEffect } from 'react';
 import { LEVEL_EXP, MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
 import type { MobGroup } from '@/types';
 import Num from '@/components/ui/Num';
-import { PENALTY_SEGMENTS, type PenaltySegment } from '@/data/expPenalty';
+import { PENALTY_SEGMENTS, PENALTY_CAP_LEVEL, type PenaltySegment } from '@/data/expPenalty';
 
 interface Props {
   charLevel: number;
@@ -35,7 +35,10 @@ export default function ExpInfoTab({ charLevel, monsterLevel, huntingMobs, hasCh
     return () => cancelAnimationFrame(frame);
   }, [charLevel]);
 
-  const isRowActive = (row: PenaltySegment) => hasCharacter && mobLevels.some(lv => row.test(charLevel - lv));
+  // 패널티는 PENALTY_CAP_LEVEL을 넘는 캐릭터 레벨을 깎아서 본다 — 사냥터 효율 계산과 같은 기준
+  const penaltyLevel = Math.min(charLevel, PENALTY_CAP_LEVEL);
+  const isPenaltyCapped = hasCharacter && charLevel > PENALTY_CAP_LEVEL;
+  const isRowActive = (row: PenaltySegment) => hasCharacter && mobLevels.some(lv => row.test(penaltyLevel - lv));
 
   return (
     <div>
@@ -47,17 +50,15 @@ export default function ExpInfoTab({ charLevel, monsterLevel, huntingMobs, hasCh
           <div ref={scrollRef} className="lg:absolute lg:inset-0 overflow-y-auto">
           <table className="table-fixed text-[12px] lg:text-sm border-collapse w-full">
             <colgroup>
-              <col style={{width:'25%'}} />
-              <col style={{width:'27%'}} />
-              <col style={{width:'24%'}} />
-              <col style={{width:'24%'}} />
+              <col style={{width:'30%'}} />
+              <col style={{width:'40%'}} />
+              <col style={{width:'30%'}} />
             </colgroup>
             <thead className="sticky top-0 z-10">
               <tr className="bg-gray-100 dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-600">
                 <th className="text-center px-5 py-2 text-gray-600 dark:text-zinc-400 font-bold">레벨</th>
                 <th className="text-center px-5 py-2 text-gray-600 dark:text-zinc-400 font-bold">필요 경험치</th>
                 <th className="text-center px-5 py-2 text-gray-600 dark:text-zinc-400 font-bold">증가율</th>
-                <th className="text-center px-5 py-2 text-gray-600 dark:text-zinc-400 font-bold">누적 비율</th>
               </tr>
             </thead>
             <tbody>
@@ -72,7 +73,6 @@ export default function ExpInfoTab({ charLevel, monsterLevel, huntingMobs, hasCh
                     </td>
                     <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-700 dark:text-zinc-300')}><Num n={d.required} /></td>
                     <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-600 dark:text-zinc-400')}>{'+'+(d.increase*100).toFixed(0)+'%'}</td>
-                    <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-600 dark:text-zinc-400')}>{(d.ratio*100).toFixed(3)+'%'}</td>
                   </tr>
                 );
               })}
@@ -121,6 +121,18 @@ export default function ExpInfoTab({ charLevel, monsterLevel, huntingMobs, hasCh
               })}
             </tbody>
           </table>
+          {/* 기준 레벨 상한 안내 — 없으면 상한을 넘는 캐릭터가 왜 윗줄에 표시되는지 알 수 없다.
+              내 캐릭터가 상한을 넘었을 때는 색을 올려 지금 적용 중이라는 걸 보여 준다. */}
+          <div
+            className={
+              'px-3 py-2 text-[11px] lg:text-xs leading-relaxed border-t ' +
+              (isPenaltyCapped
+                ? 'bg-orange-50 dark:bg-orange-900/30 border-orange-100 dark:border-orange-900/50 text-orange-600 dark:text-orange-300'
+                : 'border-gray-100 dark:border-zinc-700 text-gray-400 dark:text-zinc-500')
+            }
+          >
+            Lv.{PENALTY_CAP_LEVEL}을 넘는 캐릭터는 레벨 차이를 Lv.{PENALTY_CAP_LEVEL} 기준으로 계산해요
+          </div>
         </div>
       </div>
     </div>

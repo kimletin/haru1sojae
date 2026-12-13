@@ -1,5 +1,5 @@
 import { MONSTER_EXP } from '@/data/monsterExp';
-import { VIP_SAUNA_EXP } from '@/data/vipSauna';
+import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { MEKABERRY_EXP } from '@/data/mekaberry';
 import { CRIMSON_MEKABERRY_EXP } from '@/data/crimsonMekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
@@ -110,7 +110,7 @@ export function getBase30DayExp(inputs: InputValues): number {
 
 /** VIP 사우나 경험치 */
 export function getVipSaunaExp(charLevel: number): number {
-  return VIP_SAUNA_EXP[charLevel] ?? 0;
+  return DIVE_MAP_EXP[charLevel] ?? 0;
 }
 
 /** VIP 사우나 메소 가격 */

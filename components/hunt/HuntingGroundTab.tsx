@@ -10,12 +10,12 @@ import { getMonstersAtMap } from '@/data/regionMonsters';
 import HuntingGroundDetailModal from '@/components/hunt/HuntingGroundDetailModal';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 import { rankColor, RankBadge, computeTieRanks } from '@/components/ui/ranking';
-import { getExpPenalty } from '@/data/expPenalty';
+import { expPenaltyFor } from '@/data/expPenalty';
 
 function computeGroundScore(g: HuntingGround, charLevel: number): number {
   return g.mobs.reduce((sum, mob) => {
     const exp = MONSTER_EXP[mob.level] ?? 0;
-    return sum + exp * mob.count * getExpPenalty(charLevel - mob.level);
+    return sum + exp * mob.count * expPenaltyFor(charLevel, mob.level);
   }, 0);
 }
 
@@ -36,6 +36,7 @@ const REGION_LEVEL_RANGE: Record<string, string> = {
   '카르시온':   'Lv.285-289',
   '탈라하트':   'Lv.290-294',
   '기어드락':   'Lv.295-299',
+  '울티마 폴리스': 'Lv.300-304',
 };
 
 export default function HuntingGroundTab({ charLevel, huntingRegion, huntingGround, hasCharacter = true, onAddCharacter }: Props) {
@@ -92,8 +93,13 @@ export default function HuntingGroundTab({ charLevel, huntingRegion, huntingGrou
         ))}
       </div>
 
-      {/* 테이블 카드 */}
-      <div className="flex-1 min-w-0 lg:max-h-[762px] bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col">
+      {/* 테이블 카드 — 높이를 좌측 지역 버튼 줄 길이에 맞춘다.
+          버튼은 90px 정사각형 + gap 6px이라 지역이 늘면 그만큼 같이 늘어난다.
+          (전엔 8지역 기준 762px로 박혀 있어서 울티마 폴리스가 추가되자 아래가 남았다) */}
+      <div
+        className="flex-1 min-w-0 bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col lg:max-h-(--hunt-card-h)"
+        style={{ '--hunt-card-h': `${HUNTING_REGIONS.length * 90 + (HUNTING_REGIONS.length - 1) * 6}px` } as React.CSSProperties}
+      >
         <CardHeader title={region.name} className="shrink-0" />
         <div ref={scrollRef} className="overflow-y-auto flex-1 min-h-0">
           <table className="table-fixed text-[12px] lg:text-sm border-collapse w-full">

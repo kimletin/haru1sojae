@@ -1,6 +1,6 @@
 // 경험치 콘텐츠 시뮬레이터 계산 (순수 함수) — ExpContentsTab에서 분리.
 import { LEVEL_EXP, MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
-import { VIP_SAUNA_EXP } from '@/data/vipSauna';
+import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { MEKABERRY_EXP } from '@/data/mekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
@@ -36,8 +36,8 @@ function beyondJump(lv: number, beyond: boolean) {
   return beyond && lv <= 278 ? 2 : 1;
 }
 
-// 잠수맵(VIP 사우나 / MVP 리조트)은 계산이 동일하고 레벨별 경험치 테이블만 다르다 → expTable로 주입
-export function calcVipSaunaByTime(startLevel: number, startExpPct: number, totalSeconds: number, beyond: boolean, expTable: Record<number, number> = VIP_SAUNA_EXP) {
+// 잠수맵은 사우나·리조트가 합쳐져 표가 하나다. 다시 갈라질 때를 대비해 expTable 주입 형태는 남긴다
+export function calcVipSaunaByTime(startLevel: number, startExpPct: number, totalSeconds: number, beyond: boolean, expTable: Record<number, number> = DIVE_MAP_EXP) {
   let lv = startLevel;
   let absExp = (startExpPct / 100) * (LEVEL_EXP[lv]?.required ?? 0);
   let remainingTicks = Math.floor(totalSeconds / 5);
@@ -65,7 +65,7 @@ export function calcVipSaunaByTime(startLevel: number, startExpPct: number, tota
   return { finalLevel: lv, finalPct: finalPctOf(lv, absExp), gainedExp: Math.round(totalGained) };
 }
 
-export function calcVipSaunaByTarget(startLevel: number, startExpPct: number, targetLevel: number, beyond: boolean, expTable: Record<number, number> = VIP_SAUNA_EXP) {
+export function calcVipSaunaByTarget(startLevel: number, startExpPct: number, targetLevel: number, beyond: boolean, expTable: Record<number, number> = DIVE_MAP_EXP) {
   if (targetLevel <= startLevel) return null;
   let lv = startLevel;
   let absExp = (startExpPct / 100) * (LEVEL_EXP[lv]?.required ?? 0);

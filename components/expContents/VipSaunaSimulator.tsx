@@ -4,7 +4,7 @@ import CardHeader from '@/components/ui/CardHeader';
 import Num from '@/components/ui/Num';
 import SimNumInput from '@/components/expContents/SimNumInput';
 import { LEVEL_EXP, MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
-import { VIP_SAUNA_EXP } from '@/data/vipSauna';
+import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { calcVipSaunaByTime, calcVipSaunaByTarget, findStartForTarget, type RevStartResult } from '@/components/expContents/simMath';
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
   hasCharacter: boolean;
   todayExpRate?: number | null;
   slotKey?: number;
-  /** 잠수맵 시설별 1시간 경험치 표 (VIP 사우나 / MVP 리조트) — 계산식은 같고 표만 다르다 */
+  /** 잠수맵 1시간 경험치 표 — 사우나·리조트가 합쳐져 지금은 하나뿐이다 */
   expTable?: Record<number, number>;
 }
 
@@ -20,7 +20,7 @@ type VipSimResult =
   | { type: '시간'; gainedExp: number; gainPct: number; finalLevel: number; finalPct: number }
   | { type: '목표'; gainedExp: number; gainPct: number; finalLevel: number; finalPct: number; hours: number; minutes: number; seconds: number };
 
-export default function VipSaunaSimulator({ charLevel, hasCharacter, todayExpRate, slotKey, expTable = VIP_SAUNA_EXP }: Props) {
+export default function VipSaunaSimulator({ charLevel, hasCharacter, todayExpRate, slotKey, expTable = DIVE_MAP_EXP }: Props) {
   // 시뮬레이터 state
   const [vipSimLevel, setVipSimLevel] = useState(hasCharacter ? String(charLevel) : "");
   const [vipSimExpPct, setVipSimExpPct] = useState('');

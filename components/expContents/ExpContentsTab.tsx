@@ -5,7 +5,7 @@ import { assetSlug } from '@/lib/assetSlug';
 import SimNumInput from '@/components/expContents/SimNumInput';
 
 import { useEffect, useState } from 'react';
-import { VIP_SAUNA_EXP, MVP_RESORT_EXP } from '@/data/vipSauna';
+import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
 import { MEKABERRY_EXP } from '@/data/mekaberry';
@@ -25,6 +25,8 @@ import ExpCouponSimulator from '@/components/expContents/ExpCouponSimulator';
 import MekaberrySimulator from '@/components/expContents/MekaberrySimulator';
 import BlueberrySimulator from '@/components/expContents/BlueberrySimulator';
 import MonsterParkSimulator from '@/components/expContents/MonsterParkSimulator';
+// LEVELS는 LEVEL_EXP 수치가 있는 레벨까지만 온다. 각 표는 여기에 더해 자기 데이터가 있는
+// 레벨만 남긴다 — 만렙이 먼저 오르고 컨텐츠 수치가 나중에 들어오는 구간에서 0짜리 행을 막는다.
 import { LEVELS } from '@/data/levelExp';
 
 
@@ -62,10 +64,10 @@ interface SubChoice {
   data: Record<number, number>;
 }
 
-// 잠수맵 — 계산식이 같고 레벨별 표만 다르다. 리조트는 9/17 패치로 사우나의 53/24(2.2083)배가 됐다.
+// 잠수맵 — 2026-12-17 패치로 사우나가 리조트와 같은 값이 되어 하나로 합쳤다(data/vipSauna.ts 참고).
+// 선택지가 하나뿐이라 EXP 교환권처럼 탭 하나만 띄운다. 다시 갈라지면 여기에 항목만 더하면 된다.
 const DIVE_FACILITIES: SubChoice[] = [
-  { name: 'VIP 사우나', label: 'VIP 사우나', icon: 'VIP사우나', data: VIP_SAUNA_EXP },
-  { name: 'MVP 리조트', label: 'MVP 리조트', icon: 'MVP 리조트', data: MVP_RESORT_EXP },
+  { name: '사우나/리조트', label: '사우나/리조트', icon: 'MVP 리조트', data: DIVE_MAP_EXP },
 ];
 
 // EXP 교환권 메뉴의 상단 탭 — 지금은 상급 하나뿐. 다른 메뉴와 모양을 맞추려고 한 칸이라도 둔다
@@ -93,9 +95,8 @@ export default function ExpContentsTab({
   const isHub = !selectedKey || !CONTENT_KEYS.includes(selectedKey);
   const selected = isHub ? MENU_ITEMS[0].key : selectedKey;
 
-  // 잠수맵 시설 선택 (VIP 사우나 / MVP 리조트)
-  const [diveFacility, setDiveFacility] = useState(DIVE_FACILITIES[0].name);
-  const dive = DIVE_FACILITIES.find(f => f.name === diveFacility) ?? DIVE_FACILITIES[0];
+  // 잠수맵 — 선택지가 '사우나/리조트' 하나뿐이다
+  const dive = DIVE_FACILITIES[0];
 
   // 교환권 표·시뮬레이터 — 지금은 EXP 교환권 메뉴의 상급 하나뿐이지만, 상단 탭이 다시 늘어날 수
   // 있어 분기 모양을 그대로 둔다(퍼스널 교환권 탭이 있던 자리)
@@ -125,7 +126,7 @@ export default function ExpContentsTab({
 
   // 메뉴 하나가 여러 종류를 품는 콘텐츠 — 표/시뮬레이터 위에 상단 선택 버튼을 띄운다
   const subChoices: { items: Pick<SubChoice, 'name' | 'label' | 'icon'>[]; current: string; set: (name: string) => void } | null =
-    selected === 'divemap'     ? { items: DIVE_FACILITIES, current: diveFacility, set: setDiveFacility }
+    selected === 'divemap'     ? { items: DIVE_FACILITIES, current: DIVE_FACILITIES[0].name, set: () => {} }
     : selected === 'expcoupon'  ? { items: COUPON_TABS,     current: COUPON_TABS[0].name, set: () => {} }
     : selected === 'farm'       ? { items: FARMS,           current: farmType,     set: setFarmType }
     : null;
@@ -137,9 +138,9 @@ export default function ExpContentsTab({
 
   // newLayout 4종 경험치표 props (인라인 + 모달 공용)
   const splitProps: ExpTableProps | null =
-    selected === 'divemap' ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: dive.data[lv] ?? 0, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
-    : coupon ? { title: coupon.name, valueLabel: '1000개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: (coupon.data[lv] ?? 0) * 1000, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
-    : selected === 'farm' ? { title: farm.name, headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => lv >= farm.minLevel).map(lv => ({ level: lv, value: farm.data[lv] ?? 0, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    selected === 'divemap' ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => dive.data[lv] != null).map(lv => ({ level: lv, value: dive.data[lv], isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    : coupon ? { title: coupon.name, valueLabel: '1000개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => coupon.data[lv] != null).map(lv => ({ level: lv, value: coupon.data[lv] * 1000, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    : selected === 'farm' ? { title: farm.name, headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => lv >= farm.minLevel && farm.data[lv] != null).map(lv => ({ level: lv, value: farm.data[lv], isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : null;
 
   // 블루베리/메카베리/크림슨 메카베리 농장 팁 콜아웃 (경험치표 위에 표시)
