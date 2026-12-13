@@ -9,6 +9,9 @@ export interface HuntingGround {
 
 export interface HuntingRegion {
   name: string;
+  /** 좁은 버튼에서 쓰는 짧은 이름 — 없으면 name을 그대로 쓴다.
+   *  (캐릭터 정보의 지역 버튼은 4열이라 '울티마 폴리스'가 두 줄로 접힌다) */
+  shortName?: string;
   grounds: HuntingGround[];
 }
 
@@ -227,6 +230,7 @@ export const HUNTING_REGIONS: HuntingRegion[] = [
   },
   {
     name: '울티마 폴리스',
+    shortName: '울티마',
     grounds: [
       { name: '오리엔스 뒤안길 1',                  mobs: [m(300,40)] },
       { name: '오리엔스 뒤안길 2',                  mobs: [m(300,40)] },

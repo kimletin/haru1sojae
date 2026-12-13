@@ -405,7 +405,7 @@ export default function CharacterInfoStep({ charName, initialInputs, onSubmit, o
                     }
                   >
                     <img src={`/icons/${assetSlug(r.name)}.png`} alt="" className="w-8 h-8 shrink-0 object-contain" />
-                    <span className="text-[10px] lg:text-[9px] font-medium leading-tight text-center px-0.5">{r.name}</span>
+                    <span className="text-[10px] lg:text-[9px] font-medium leading-tight text-center px-0.5">{r.shortName ?? r.name}</span>
                   </button>
                 );
               })}

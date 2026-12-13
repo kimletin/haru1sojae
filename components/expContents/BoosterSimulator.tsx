@@ -99,9 +99,6 @@ export default function BoosterSimulator({ item, charLevel, monsterLevel, hasCha
     setRevResult({ ok: true, startLevel: res.startLevel, startPct: res.startPct, targetLevel: targetLv });
   };
 
-  // 지금 입력된 몬스터 레벨에서 1개당 경험치 — 두 카드가 같이 쓴다
-  const simPerItem = boosterExpPerUse(item, mobExpOf(parseInt(simMonLevel)));
-
   const modeBtn = (active: boolean) =>
     'px-2 py-0 h-[24px] text-[12px] font-medium rounded border-2 transition-colors cursor-pointer ' +
     (active
@@ -198,14 +195,6 @@ export default function BoosterSimulator({ item, charLevel, monsterLevel, hasCha
             );
           })()}
           <div className="mt-1 flex flex-col gap-2.5 border-t border-gray-100 dark:border-zinc-700 pt-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-500 dark:text-zinc-400">1개당 경험치</span>
-              <div className="text-right">
-                {simPerItem > 0
-                  ? <span className="font-bold text-gray-800 dark:text-zinc-100"><Num n={simPerItem} /></span>
-                  : <span className="font-bold text-gray-300 dark:text-zinc-600">-</span>}
-              </div>
-            </div>
             {simMode === '목표' && (
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-500 dark:text-zinc-400">사용 개수</span>
