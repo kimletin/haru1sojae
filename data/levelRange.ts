@@ -21,3 +21,9 @@ export const MAX_LEVEL = 350;
 //    levelExp.ts는 REQUIRED에 레벨이 비면 모듈을 읽는 순간 throw 한다(빈 표 배포 방지).
 //    그래서 만렙을 올리고 수치를 채우기 전에는 그 파일에서 아무것도 가져올 수 없다.
 //    scripts/verify-levels.mts가 "뭐가 비었나"를 알려면 범위는 알아야 하므로 여기로 뺐다.
+
+/** 버닝 BEYOND MAX — 이 레벨까지는 레벨업 한 번에 2레벨씩 오른다(1+1).
+ *  2026-12-17 'BEYOND MAX' 업그레이드로 상한이 278 → 284가 됐다(260~284 구간).
+ *  다음에 또 올라가면 이 숫자만 고치면 된다 — 계산(simMath의 beyondJump)과
+ *  시뮬레이터의 버튼 비활성화가 같은 값을 읽는다. */
+export const BEYOND_MAX_LEVEL = 284;

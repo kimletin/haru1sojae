@@ -22,8 +22,13 @@ export interface MenuItem {
 export const MENU_ITEMS: MenuItem[] = [
   // '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 삭제
   // (이 항목 · data/desertSnow.ts · scripts/gen-mob-derived.mts의 함박눈 블록 ·
-  //  data/assetSlugs.ts 2줄 · ExpContentsTab의 DESERT_SNOW_FACILITIES · 아이콘 2개)
+  //  data/assetSlugs.ts 3줄 · ExpContentsTab의 DESERT_SNOW_FACILITIES ·
+  //  data/boosterItems.ts의 FRIGID_PUXILLIAN_CRYSTAL · 아이콘 3개)
   { key: 'desertsnow', label: '사막에 눈이\n내리면', icon: '사막에 눈이 내리면', event: true, period: '12/17-2/17' },
+  // '골드리치의 비밀금고' 이벤트 한정(2026-12-17 ~ 2027-01-20) — 종료 후 삭제
+  // (이 항목 · data/assetSlugs.ts 3줄 · data/boosterItems.ts의 GOLDRICH_BANK ·
+  //  ExpContentsTab의 GOLDRICH_ITEMS · 아이콘 2개)
+  { key: 'goldrich', label: '골드리치의\n비밀금고', icon: '골드리치의 비밀금고', event: true, period: '12/17-1/20' },
   { key: 'epicdungeon', label: '에픽 던전', icon: '앵글러컴퍼니' },
   { key: 'monsterpark', label: '몬스터파크', icon: '몬스터파크' },
   { key: 'treasurehunter', label: '트레져 헌터', icon: '트레져 헌터' },

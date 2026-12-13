@@ -6,6 +6,8 @@ import { BLUEBERRY_EXP } from '@/data/blueberry';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
 import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 import { HAIMOUNTAIN, ANGLER_COMPANY, NIGHTMARE_SANCTUARY, AURUM_REGIS, DUNGEON_METACOIN } from '@/data/epicDungeon';
+// 부스터 배수의 단일 출처 — 같은 값을 cont 탭의 '부스터 환산'도 쓴다
+import { BOOSTER_SPAWN_COUNT, VIP_BOOSTER_MOB_RATE } from '@/data/boosterItems';
 
 import type { InputValues, EfficiencyItem, EpicDungeonZone, SundayType, MobGroup } from '@/types';
 
@@ -69,11 +71,9 @@ function getGroundMobExp(inputs: InputValues): number {
   return MONSTER_EXP[level] ?? 0;
 }
 
-/** 부스터 1개가 스폰하는 부스터몹 마릿수 — 100초 동안 10마리씩 19번 젠 */
-const BOOSTER_SPAWN_COUNT = 190;
-/** 부스터몹 1마리 = 일반 몹 몇 마리분 경험치인지 (VIP/HEXA) */
-const VIP_BOOSTER_MOB_RATE = 10;
-// → VIP 1개 = 190 × 10 = 1,900마리분
+// 부스터 1개 = 190마리 × 10배 = 사냥터 몹 1,900마리분.
+// 정의는 data/boosterItems.ts에 있다 — 같은 배수를 쓰는 이벤트 아이템들(혹한의 폭실리언
+// 결정 · 골드리치의 저금통)도 같은 식으로 1개당 경험치를 낸다.
 
 /** 30분 순수 사냥 경험치 (부스터 제외, 배율 적용 전) */
 export function getHunt30MinExp(inputs: InputValues): number {

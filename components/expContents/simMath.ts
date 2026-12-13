@@ -1,5 +1,6 @@
 // 경험치 콘텐츠 시뮬레이터 계산 (순수 함수) — ExpContentsTab에서 분리.
 import { LEVEL_EXP, MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
+import { BEYOND_MAX_LEVEL } from '@/data/levelRange';
 import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { MEKABERRY_EXP } from '@/data/mekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
@@ -33,7 +34,7 @@ export function calcLevelUp(startLevel: number, startExpPct: number, gainedExp: 
 }
 
 function beyondJump(lv: number, beyond: boolean) {
-  return beyond && lv <= 278 ? 2 : 1;
+  return beyond && lv <= BEYOND_MAX_LEVEL ? 2 : 1;
 }
 
 // 잠수맵은 사우나·리조트가 합쳐져 표가 하나다. 다시 갈라질 때를 대비해 expTable 주입 형태는 남긴다
@@ -219,7 +220,7 @@ function cumExpOf(level: number, pct: number): number {
   return sum;
 }
 // 목표에 정확히 도달하는 "가장 낮은 시작 레벨"과 그 경험치%를 찾음.
-// 버닝비욘드는 레벨을 건너뛰어(278→280) 도달 위치가 시작에 대해 단조롭지 않으므로,
+// 버닝 BEYOND MAX는 레벨을 건너뛰어(284→286) 도달 위치가 시작에 대해 단조롭지 않으므로,
 // 레벨을 낮은 쪽부터 스캔하고 각 레벨 내부에서만 이분탐색(레벨 내부는 단조)한다.
 export function findStartForTarget(
   targetLevel: number,
@@ -295,6 +296,67 @@ export function calcCouponByTarget(startLevel: number, startExpPct: number, targ
     const couponsNeeded = Math.ceil(expToNext / couponExp);
     totalCount += couponsNeeded;
     const actualExp = couponsNeeded * couponExp;
+    totalGained += actualExp;
+    absExp = actualExp - expToNext;
+    lv += beyondJump(lv, beyond);
+  }
+  const finalPct = finalPctOf(lv, absExp);
+  const gainPct = (lv - startLevel) * 100 + finalPct - startExpPct;
+  return { count: totalCount, gainedExp: Math.round(totalGained), gainPct, finalLevel: lv, finalPct };
+}
+
+// ─── 부스터류 이벤트 아이템 (혹한의 폭실리언 결정 · 골드리치의 저금통) ──────────────
+//
+// 교환권·농장과 달리 1개당 경험치가 캐릭터 레벨과 무관하게 일정하다 —
+// 기준이 '잡고 있는 사냥터 몹'이라 레벨이 올라도 값이 그대로다(data/boosterItems.ts).
+// 그래서 레벨별 표가 아니라 값 하나(perItemExp)를 받는다.
+//
+// perItemExp = MONSTER_EXP[몬스터 레벨] × 배수.
+
+/** 개수 → 도달 레벨 */
+export function calcFlatByCount(startLevel: number, startExpPct: number, count: number, perItemExp: number, beyond: boolean) {
+  if (!LEVEL_EXP[startLevel] || perItemExp <= 0) return null;
+  let lv = startLevel;
+  let absExp = (startExpPct / 100) * LEVEL_EXP[lv].required;
+  let remaining = count;
+  let totalGained = 0;
+  while (remaining > 0) {
+    const lvReq = LEVEL_EXP[lv]?.required;
+    if (!lvReq) break;
+    const expToNext = lvReq - absExp;
+    const needed = Math.ceil(expToNext / perItemExp);
+    if (remaining >= needed) {
+      remaining -= needed;
+      const actualExp = needed * perItemExp;
+      totalGained += actualExp;
+      absExp = actualExp - expToNext;
+      lv += beyondJump(lv, beyond);
+    } else {
+      const gained = remaining * perItemExp;
+      totalGained += gained;
+      absExp += gained;
+      remaining = 0;
+    }
+  }
+  const finalPct = finalPctOf(lv, absExp);
+  const gainPct = (lv - startLevel) * 100 + finalPct - startExpPct;
+  return { finalLevel: lv, finalPct, gainedExp: Math.round(totalGained), gainPct };
+}
+
+/** 목표 레벨 → 필요 개수 */
+export function calcFlatByTarget(startLevel: number, startExpPct: number, targetLevel: number, perItemExp: number, beyond: boolean) {
+  if (targetLevel <= startLevel || !LEVEL_EXP[startLevel] || perItemExp <= 0) return null;
+  let lv = startLevel;
+  let absExp = (startExpPct / 100) * LEVEL_EXP[lv].required;
+  let totalCount = 0;
+  let totalGained = 0;
+  while (lv < targetLevel) {
+    const lvReq = LEVEL_EXP[lv]?.required;
+    if (!lvReq) break;
+    const expToNext = lvReq - absExp;
+    const needed = Math.ceil(expToNext / perItemExp);
+    totalCount += needed;
+    const actualExp = needed * perItemExp;
     totalGained += actualExp;
     absExp = actualExp - expToNext;
     lv += beyondJump(lv, beyond);

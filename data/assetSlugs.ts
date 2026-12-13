@@ -304,6 +304,10 @@ export const ASSET_SLUGS: Record<string, string> = {
   // ── '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 삭제
   "사막에 눈이 내리면": "WhiteArcs",
   "사막의 함박눈": "DesertSnow",
+  "혹한의 폭실리언 결정": "FrigidPuxillianCrystal",
+  // ── '골드리치의 비밀금고' 이벤트 한정(2026-12-17 ~ 2027-01-20) — 종료 후 삭제
+  "골드리치의 비밀금고": "GoldrichSafe",
+  "골드리치의 저금통": "GoldrichBank",
   "MVP 리조트": "MVPResort",
   "VIP 부스터": "VipBooster",
   "VIP사우나": "VipSauna",

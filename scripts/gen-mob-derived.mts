@@ -53,7 +53,8 @@ function block(value: (mob: number) => number, pad: number): string {
  *  배수는 9,600마리 기준 환산값으로 보인다 — 475,200 = 9,600 × 49.5
  *
  *  cap = 그 레벨 값에서 멈춘다(그 위는 전부 같은 값).
- *    블루베리는 2026-12-17 확장 대상에서 빠져 279 상한 그대로다(패치 노트 목록에 없다).
+ *    블루베리도 2026-12-17에 284로 열렸지만(패치 노트: 285레벨 이상은 284와 동일),
+ *    280~284 배수를 몰라 아직 279에 둔 상태다 — 그만큼 280 이상이 낮게 나온다.
  *    메카베리·크림슨은 300레벨 이상으로 열렸고 309에서 멈춘다(패치 노트 명시).
  *
  *  ⚠ 300~309 구간은 마지막 배수가 그대로 이어진다고 보고 찍는다 — 구간 경계가
@@ -62,12 +63,19 @@ function block(value: (mob: number) => number, pad: number): string {
  *    실측값이 하나라도 나오면 tiers에 구간을 더하고 이 스크립트를 다시 돌리면 된다.
  *
  *  tiers = [구간 시작 레벨, 배수] — 낮은 레벨부터 적는다. */
-const FARMS: { file: string; name: string; label: string; from: number; cap: number; tiers: [number, number][] }[] = [
+const FARMS: { file: string; name: string; label: string; from: number; cap: number;
+               capWhy: string; tiers: [number, number][] }[] = [
+  // ⚠ 2026-12-17 패치 노트에 "285레벨 이상은 284레벨과 동일"이라 적혀 있으니 진짜 상한은 284다.
+  //   280~284 배수를 몰라 일단 279에 두었다 — 그 구간 실측이 나오면 tiers에 구간을 더하고
+  //   cap을 284로 올릴 것(사용자 판단으로 12/17까지 보류).
   { file: 'blueberry.ts', name: 'BLUEBERRY_EXP', label: '블루베리 농장', from: 260, cap: 279,
+    capWhy: '아직 280~284 배수를 몰라 보류 중이다. 실제 상한은 284(2026-12-17 패치 노트).',
     tiers: [[260, 475_200], [270, 712_800]] },
   { file: 'mekaberry.ts', name: 'MEKABERRY_EXP', label: '메카베리 농장', from: 280, cap: MOB_EXP_CAP_LEVEL,
+    capWhy: '2026-12-17 패치 노트가 명시한 상한이다.',
     tiers: [[280, 950_400], [285, 1_267_200], [290, 1_372_800]] },
   { file: 'crimsonMekaberry.ts', name: 'CRIMSON_MEKABERRY_EXP', label: '크림슨 메카베리 농장', from: 280, cap: MOB_EXP_CAP_LEVEL,
+    capWhy: '2026-12-17 패치 노트가 명시한 상한이다.',
     tiers: [[280, 1_478_400]] },
 ];
 
@@ -131,9 +139,7 @@ for (const farm of FARMS) {
     }
     if (cells.length) lines.push('  ' + cells.join(' ').trimEnd());
   }
-  const capNote = farm.cap === MOB_EXP_CAP_LEVEL
-    ? `// Lv.${farm.cap} 위로는 값이 전부 같다 — 2026-12-17 패치 노트가 명시한 상한이다.`
-    : `// Lv.${farm.cap} 위로는 값이 전부 같다 — 2026-12-17 확장 대상에서 빠져 예전 상한 그대로다.`;
+  const capNote = `// Lv.${farm.cap} 위로는 값이 전부 같다 — ${farm.capWhy}`;
   write(farm.file, `// ${farm.label} 캐릭터 레벨별 경험치 (레벨 ${farm.from} 이상만 가능)
 //
 ${MADE_BY}
