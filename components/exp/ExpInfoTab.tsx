@@ -51,15 +51,17 @@ export default function ExpInfoTab({ charLevel, monsterLevel, huntingMobs, hasCh
           <div ref={scrollRef} className="lg:absolute lg:inset-0 overflow-y-auto">
           <table className="table-fixed text-[12px] lg:text-sm border-collapse w-full">
             <colgroup>
-              <col style={{width:'30%'}} />
-              <col style={{width:'40%'}} />
-              <col style={{width:'30%'}} />
+              <col style={{width:'22%'}} />
+              <col style={{width:'28%'}} />
+              <col style={{width:'22%'}} />
+              <col style={{width:'28%'}} />
             </colgroup>
             <thead className="sticky top-0 z-10">
               <tr className="bg-gray-100 dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-600">
                 <th className="text-center px-5 py-2 text-gray-600 dark:text-zinc-400 font-bold">레벨</th>
                 <th className="text-center px-5 py-2 text-gray-600 dark:text-zinc-400 font-bold">필요 경험치</th>
                 <th className="text-center px-5 py-2 text-gray-600 dark:text-zinc-400 font-bold">증가율</th>
+                <th className="text-center px-5 py-2 text-gray-600 dark:text-zinc-400 font-bold">누적</th>
               </tr>
             </thead>
             <tbody>
@@ -77,6 +79,10 @@ export default function ExpInfoTab({ charLevel, monsterLevel, huntingMobs, hasCh
                     </td>
                     <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-600 dark:text-zinc-400')}>
                       {d?.increase != null ? '+' + (d.increase * 100).toFixed(0) + '%' : <span className="text-gray-300 dark:text-zinc-600">-</span>}
+                    </td>
+                    {/* 1레벨부터의 누적. 아래 레벨 중 하나라도 수치가 비면 총합을 모르므로 '-' */}
+                    <td className={'px-5 py-1.5 text-center ' + (isMe ? 'text-orange-600' : 'text-gray-600 dark:text-zinc-400')}>
+                      {d?.cumulative != null ? <Num n={d.cumulative} /> : <span className="text-gray-300 dark:text-zinc-600">-</span>}
                     </td>
                   </tr>
                 );

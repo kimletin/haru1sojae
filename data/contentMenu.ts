@@ -20,6 +20,10 @@ export interface MenuItem {
 // ⚠️ 이벤트 항목이 하나도 없을 때 event·period가 타입에서 사라지지 않게 MenuItem[]을 명시한다
 //    (ExpContentsTab의 휘장·기간 렌더가 두 필드를 읽는다)
 export const MENU_ITEMS: MenuItem[] = [
+  // '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 삭제
+  // (이 항목 · data/desertSnow.ts · scripts/gen-mob-derived.mts의 함박눈 블록 ·
+  //  data/assetSlugs.ts 2줄 · ExpContentsTab의 DESERT_SNOW_FACILITIES · 아이콘 2개)
+  { key: 'desertsnow', label: '사막에 눈이\n내리면', icon: '사막에 눈이 내리면', event: true, period: '12/17-2/17' },
   { key: 'epicdungeon', label: '에픽 던전', icon: '앵글러컴퍼니' },
   { key: 'monsterpark', label: '몬스터파크', icon: '몬스터파크' },
   { key: 'treasurehunter', label: '트레져 헌터', icon: '트레져 헌터' },

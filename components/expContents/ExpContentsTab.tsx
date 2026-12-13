@@ -6,6 +6,7 @@ import SimNumInput from '@/components/expContents/SimNumInput';
 
 import { useEffect, useState } from 'react';
 import { DIVE_MAP_EXP } from '@/data/vipSauna';
+import { DESERT_SNOW_EXP } from '@/data/desertSnow';
 import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
 import { MEKABERRY_EXP } from '@/data/mekaberry';
@@ -70,6 +71,12 @@ const DIVE_FACILITIES: SubChoice[] = [
   { name: '사우나/리조트', label: '사우나/리조트', icon: 'MVP 리조트', data: DIVE_MAP_EXP },
 ];
 
+// '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 삭제.
+// 계산이 1시간 경험치 하나로 끝나는 건 잠수맵과 똑같아서 표·시뮬레이터를 그대로 공유한다.
+const DESERT_SNOW_FACILITIES: SubChoice[] = [
+  { name: '사막의 함박눈', label: '사막의 함박눈', icon: '사막의 함박눈', data: DESERT_SNOW_EXP },
+];
+
 // EXP 교환권 메뉴의 상단 탭 — 지금은 상급 하나뿐. 다른 메뉴와 모양을 맞추려고 한 칸이라도 둔다
 // (퍼스널 EXP 교환권은 퍼스널 버닝 이벤트 종료(2026-11-18)와 함께 제거했다)
 const COUPON_TABS: Pick<SubChoice, 'name' | 'label' | 'icon'>[] = [
@@ -95,8 +102,11 @@ export default function ExpContentsTab({
   const isHub = !selectedKey || !CONTENT_KEYS.includes(selectedKey);
   const selected = isHub ? MENU_ITEMS[0].key : selectedKey;
 
-  // 잠수맵 — 선택지가 '사우나/리조트' 하나뿐이다
-  const dive = DIVE_FACILITIES[0];
+  // 잠수맵 — 일반('사우나/리조트')과 이벤트('사막의 함박눈')가 같은 모양이라
+  // 표·시뮬레이터를 공유하고 어느 메뉴냐만 여기서 갈라진다. 각각 선택지는 하나뿐이다.
+  const isDiveLike = selected === 'divemap' || selected === 'desertsnow';
+  const diveFacilities = selected === 'desertsnow' ? DESERT_SNOW_FACILITIES : DIVE_FACILITIES;
+  const dive = diveFacilities[0];
 
   // 교환권 표·시뮬레이터 — 지금은 EXP 교환권 메뉴의 상급 하나뿐이지만, 상단 탭이 다시 늘어날 수
   // 있어 분기 모양을 그대로 둔다(퍼스널 교환권 탭이 있던 자리)
@@ -126,19 +136,19 @@ export default function ExpContentsTab({
 
   // 메뉴 하나가 여러 종류를 품는 콘텐츠 — 표/시뮬레이터 위에 상단 선택 버튼을 띄운다
   const subChoices: { items: Pick<SubChoice, 'name' | 'label' | 'icon'>[]; current: string; set: (name: string) => void } | null =
-    selected === 'divemap'     ? { items: DIVE_FACILITIES, current: DIVE_FACILITIES[0].name, set: () => {} }
+    isDiveLike                  ? { items: diveFacilities, current: dive.name, set: () => {} }
     : selected === 'expcoupon'  ? { items: COUPON_TABS,     current: COUPON_TABS[0].name, set: () => {} }
     : selected === 'farm'       ? { items: FARMS,           current: farmType,     set: setFarmType }
     : null;
 
   const isEpic = selected === 'epicdungeon';
-  const newLayout = ['farm', 'divemap'].includes(selected) || coupon != null;
+  const newLayout = selected === 'farm' || isDiveLike || coupon != null;
   // 메카베리 계열(일반/크림슨)은 시뮬레이터 계산식을 공유한다
   const isMekaberryLike = selected === 'farm' && farm.sim === 'meka';
 
   // newLayout 4종 경험치표 props (인라인 + 모달 공용)
   const splitProps: ExpTableProps | null =
-    selected === 'divemap' ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: dive.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    isDiveLike ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: dive.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : coupon ? { title: coupon.name, valueLabel: '1000개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: coupon.data[lv] != null ? coupon.data[lv] * 1000 : null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : selected === 'farm' ? { title: farm.name, headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => lv >= farm.minLevel).map(lv => ({ level: lv, value: farm.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : null;
@@ -327,7 +337,7 @@ export default function ExpContentsTab({
 
             {/* 시뮬레이터 카드 */}
             {selected !== 'treasurehunter' && <div className={newLayout ? 'flex-1 flex flex-col gap-4' : 'flex-1 lg:self-start flex flex-col gap-4'}>
-              {selected === 'divemap' ? (
+              {isDiveLike ? (
                 // key = 선택한 상단 탭 → 탭을 바꾸면 시뮬레이터·목표 레벨 역산 입력값이 초기화된다
                 // (같은 컴포넌트를 쓰는 메카베리↔크림슨에서 이전 표로 계산한 결과가 남는 것도 막는다)
                 <VipSaunaSimulator key={dive.name} charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} expTable={dive.data} />

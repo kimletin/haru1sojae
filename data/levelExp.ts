@@ -4,11 +4,17 @@
 import { MIN_LEVEL, MAX_LEVEL } from './levelRange';
 export { MIN_LEVEL, MAX_LEVEL };
 
-// 레벨별 필요 경험치와 전 구간 대비 증가율.
-// increase는 바로 아래 레벨의 required가 있어야 구할 수 있어서 null이 될 수 있다.
+// 레벨별 필요 경험치·증가율·1레벨부터의 누적.
+// increase는 바로 아래 레벨의 required가, cumulative는 그 아래 전부가 있어야
+// 구할 수 있어서 둘 다 null이 될 수 있다.
+//
+// cumulative만 bigint인 이유: 90개를 더하면 Lv.349에서 69경을 넘어
+// number로는 끝 세 자리가 최대 110까지 어긋난다(required는 운 좋게 전부 정확했다).
+// 화면에 뿌리기만 하고 계산에는 안 쓰므로 bigint로 두어도 번지는 일이 없다.
 export interface LevelExpData {
   required: number;
   increase: number | null;
+  cumulative: bigint | null;
 }
 
 // ─── 손으로 관리하는 값 ───────────────────────────────────────────────────────
@@ -32,6 +38,13 @@ export interface LevelExpData {
  *  기존 표의 increase[260] = 2에서 역산했다. */
 const REQUIRED_BELOW_MIN = 577_306_661_354;
 
+/** MIN_LEVEL 바로 아래(259)까지의 누적 — 1레벨부터 더한 값이다.
+ *  예전 표의 cumulative[260] - required[260]에서 역산했다.
+ *  (예전엔 누적도 손으로 적어 중간중간 어긋나 있었다 — 299에서 2. 여길 더해 만든다)
+ *  ES2017 타겟이라 123n 리터럴을 못 써서 BigInt()로 두르지만, 이 값은
+ *  MAX_SAFE_INTEGER 안에 있어 그대로 정확하다. */
+const CUMULATIVE_BELOW_MIN = BigInt(9_150_558_449_946);
+
 /** 레벨별 필요 경험치 (MIN_LEVEL ~ MAX_LEVEL-1). 새 레벨은 여기만 추가한다. */
 const REQUIRED: Record<number, number> = {
   260: 1_731_919_984_062,   261: 1_749_239_183_902,   262: 1_766_731_575_741,   263: 1_784_398_891_498,
@@ -43,7 +56,7 @@ const REQUIRED: Record<number, number> = {
   284: 49_263_453_722_414,  285: 99_512_176_519_276,  286: 109_463_394_171_203, 287: 120_409_733_588_323,
   288: 132_450_706_947_155, 289: 145_695_777_641_870, 290: 294_305_470_836_577, 291: 323_736_017_920_234,
   292: 356_109_619_712_257, 293: 391_720_581_683_482, 294: 430_892_639_851_830, 295: 870_403_132_500_696,
-  296: 957_443_445_750_765, 297: 1_053_187_790_325_840, 298: 1_158_506_569_358_420,
+  296: 957_443_445_750_765, 297: 1_053_187_790_325_841, 298: 1_158_506_569_358_425,
   // 2026-12-17 만렙 확장 — 299의 +50% 점프가 사라져 298 x 1.10으로 내려갔고(-26.7%),
   // 300에서 x1.25 점프 뒤 x1.02씩 오르고, 5레벨마다(305 310 ...) 다시 x1.25 점프한다.
   // 325만 x2로 뛴다. 349까지 전부 확보했다.
@@ -82,20 +95,29 @@ export const LEVELS: number[] =
 function buildLevelExp(): Record<number, LevelExpData> {
   const out: Record<number, LevelExpData> = {};
 
+  // 누적은 MIN_LEVEL부터 한 레벨씩 더해 간다. 중간에 수치가 비면 그 뒤로는
+  // 총합을 알 수 없으므로 null로 꺼 두고, 수치가 다시 나와도 되살리지 않는다.
+  let running: bigint | null = CUMULATIVE_BELOW_MIN;
+
   for (const lv of LEVELS) {
     const required = REQUIRED[lv];
-    if (required == null) continue;   // 수치 미확보 — 표에서 '-'로 그려진다
+    if (required == null) {           // 수치 미확보 — 표에서 '-'로 그려진다
+      running = null;
+      continue;
+    }
+    if (running != null) running += BigInt(required);
     // 기존 표가 증가율을 0.01 · 0.1 · 1.22처럼 소수 둘째 자리로 적어 두었다.
     // 바로 아래 레벨이 비어 있으면 증가율을 구할 수 없어 null로 둔다.
     const prev = lv === MIN_LEVEL ? REQUIRED_BELOW_MIN : REQUIRED[lv - 1];
     out[lv] = {
       required,
       increase: prev == null ? null : Math.round((required / prev - 1) * 100) / 100,
+      cumulative: running,
     };
   }
 
   // 만렙 — 그 위가 없다는 표시. finalPct = 0을 보장한다
-  out[MAX_LEVEL] = { required: Number.MAX_SAFE_INTEGER, increase: 0 };
+  out[MAX_LEVEL] = { required: Number.MAX_SAFE_INTEGER, increase: 0, cumulative: null };
   return out;
 }
 

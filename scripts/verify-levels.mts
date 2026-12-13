@@ -9,8 +9,9 @@
 // 범위는 levelRange에서 직접 가져온다 — 그 파일은 아무것도 import 하지 않아야 수치와
 // 무관하게 범위를 읽을 수 있다.
 import { MIN_LEVEL, MAX_LEVEL } from '../data/levelRange';
-import { MONSTER_EXP } from '../data/monsterExp';
+import { MONSTER_EXP, MOB_EXP_CAP_LEVEL } from '../data/monsterExp';
 import { DIVE_MAP_EXP } from '../data/vipSauna';
+import { DESERT_SNOW_EXP } from '../data/desertSnow';
 import { SUPER_EXP_COUPON } from '../data/superExpCoupon';
 import { BLUEBERRY_EXP } from '../data/blueberry';
 import { MEKABERRY_EXP } from '../data/mekaberry';
@@ -41,8 +42,11 @@ try {
 }
 
 const TARGETS: Target[] = [
-  { label: 'MONSTER_EXP',           file: 'data/monsterExp.ts',       table: MONSTER_EXP,           from: MIN_LEVEL },
+  // 몹 경험치는 만렙까지 안 간다 — 게임 표가 309에서 끝나고 그 위는 그 값을 쓴다(mobExpFor)
+  { label: 'MONSTER_EXP',           file: 'data/monsterExp.ts',       table: MONSTER_EXP,           from: MIN_LEVEL, to: MOB_EXP_CAP_LEVEL },
+  // 잠수맵 둘은 생성물이다 — 비면 scripts/gen-mob-derived.mts를 다시 돌린다(MONSTER_EXP가 먼저 차 있어야 한다)
   { label: 'DIVE_MAP_EXP',          file: 'data/vipSauna.ts',         table: DIVE_MAP_EXP,          from: MIN_LEVEL },
+  { label: 'DESERT_SNOW_EXP',       file: 'data/desertSnow.ts (생성물)', table: DESERT_SNOW_EXP,       from: MIN_LEVEL },
   { label: 'SUPER_EXP_COUPON',      file: 'data/superExpCoupon.ts',   table: SUPER_EXP_COUPON,      from: MIN_LEVEL },
   { label: 'BLUEBERRY_EXP',         file: 'data/blueberry.ts',        table: BLUEBERRY_EXP,         from: MIN_LEVEL },
   // 메카베리 계열은 280부터 — 컨텐츠 입장 레벨이라 서비스 범위와 별개다

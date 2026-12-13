@@ -13,7 +13,8 @@
 // 손으로 옮긴 옛 표에는 하이마운틴 4개(272~275) · 앵글러 8개 레벨이 틀려 있었다.
 import fs from 'fs';
 import path from 'path';
-import { MONSTER_EXP } from '../data/monsterExp';
+import { MOB_EXP_CAP_LEVEL, mobExpFor } from '../data/monsterExp';
+import { MAX_LEVEL as GAME_MAX_LEVEL } from '../data/levelRange';
 import { EPIC_DUNGEON_ZONES } from '../data/epicDungeonZones';
 
 const UNIT = 100_000_000; // 1억 — 기준 존의 올림 단위
@@ -22,8 +23,10 @@ const MOB_COUNT = 9_600;
 
 /** 기준 존(하이마운틴)의 0단계 누적 경험치 */
 function baseStage0(level: number): number {
-  const mob = MONSTER_EXP[level];
-  if (!mob) throw new Error(`MONSTER_EXP에 Lv.${level}이 없습니다`);
+  // 에픽 던전은 캐릭터 레벨로 입장하고 보상은 '동렙몹 기준'이라,
+  // 몹 경험치 표가 끝나는 레벨 위로는 그 값이 그대로 이어진다.
+  const mob = mobExpFor(level);
+  if (!mob) throw new Error(`MONSTER_EXP에 Lv.${Math.min(level, MOB_EXP_CAP_LEVEL)}이 없습니다`);
   return Math.ceil((mob * BASE_WEIGHT * MOB_COUNT) / UNIT) * UNIT;
 }
 
@@ -48,8 +51,8 @@ const ZONES: Zone[] = EPIC_DUNGEON_ZONES.map(z => {
   return { varName, label: z.zone, multiplier: z.multiplier, minLevel: z.minLevel };
 });
 
-// 몹 경험치가 있는 데까지 찍는다 — 만렙이 올라도 MONSTER_EXP만 채우면 따라온다
-const MAX_LEVEL = Math.max(...Object.keys(MONSTER_EXP).map(Number));
+// 만렙 직전까지 찍는다 — 몹 경험치 표가 짧아도 그 끝 값으로 고정되어 이어진다
+const MAX_LEVEL = GAME_MAX_LEVEL - 1;
 
 function pad(n: number, width: number): string {
   return String(n).padStart(width);
