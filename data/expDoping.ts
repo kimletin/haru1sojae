@@ -110,7 +110,7 @@ export const EXP_DOPING: readonly DopingGroup[] = [
     ],
   },
   {
-    label: '특수효과',
+    label: '기타',
     rows: [
       [{
         items: [

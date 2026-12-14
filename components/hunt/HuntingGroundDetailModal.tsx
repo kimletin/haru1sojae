@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { authenticForceLabel } from '@/data/authenticForce';
 import { assetSlug } from '@/lib/assetSlug';
 import type { RegionMonster } from '@/data/regionMonsters';
 import { lockScroll, unlockScroll } from '@/lib/scrollLock';
@@ -24,12 +25,15 @@ export default function HuntingGroundDetailModal({ region, groundName, imageSrc,
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl p-6 w-[960px] max-w-[95vw] max-h-[88vh] overflow-y-auto">
+      <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl p-3 sm:p-6 w-[960px] max-w-[95vw] max-h-[88vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2.5">
             <div>
               <div className="text-xs text-gray-500 dark:text-zinc-400 leading-tight">{region}</div>
-              <div className="text-lg font-bold text-gray-900 dark:text-zinc-100 leading-tight">{groundName}</div>
+              <div className="text-lg font-bold text-gray-900 dark:text-zinc-100 leading-tight">
+                {groundName}
+                <span className="ml-1.5 text-sm font-normal text-gray-400 dark:text-zinc-500">{authenticForceLabel(groundName)}</span>
+              </div>
             </div>
             <span className="text-xs font-semibold bg-orange-200 dark:bg-orange-900/50 text-orange-700 dark:text-orange-300 px-2.5 py-0.5 rounded-full">{mobCount}마리</span>
           </div>
@@ -58,10 +62,10 @@ export default function HuntingGroundDetailModal({ region, groundName, imageSrc,
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-start gap-3">
+        <div className="flex flex-wrap justify-start gap-2 sm:gap-3">
           {monsters.length > 0 ? monsters.map(mon => (
-            <div key={mon.name} className="w-80 rounded-lg border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50 p-4 flex items-center gap-3">
-              <div className="w-28 h-28 shrink-0 flex items-center justify-center">
+            <div key={mon.name} className="w-full sm:w-80 rounded-lg border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50 p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3">
+              <div className="w-20 h-20 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
                 <img
                   src={`/mobs/${assetSlug(mobDir)}/${assetSlug(mon.name)}.png`}
                   alt={mon.name}
@@ -69,16 +73,16 @@ export default function HuntingGroundDetailModal({ region, groundName, imageSrc,
                 />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold text-gray-900 dark:text-zinc-100 mb-2">{mon.name}</div>
-                <div className="flex justify-between text-sm py-0.5">
+                <div className="text-[13px] sm:text-sm font-semibold text-gray-900 dark:text-zinc-100 mb-1 sm:mb-2">{mon.name}</div>
+                <div className="flex justify-between text-[12px] sm:text-sm py-0.5">
                   <span className="text-gray-500 dark:text-zinc-400">레벨</span>
                   <span className="text-gray-800 dark:text-zinc-200">{mon.level}</span>
                 </div>
-                <div className="flex justify-between text-sm py-0.5">
+                <div className="flex justify-between text-[12px] sm:text-sm py-0.5">
                   <span className="text-gray-500 dark:text-zinc-400">HP</span>
                   <span className="text-gray-800 dark:text-zinc-200">{mon.hp.toLocaleString('ko-KR')}</span>
                 </div>
-                <div className="flex justify-between text-sm py-0.5">
+                <div className="flex justify-between text-[12px] sm:text-sm py-0.5">
                   <span className="text-gray-500 dark:text-zinc-400">경험치</span>
                   <span className="text-gray-800 dark:text-zinc-200">{mon.exp.toLocaleString('ko-KR')}</span>
                 </div>

@@ -1,8 +1,9 @@
 'use client';
 
 import CardHeader from '@/components/ui/CardHeader';
-import { displayLabel } from '@/components/ui/ItemName';
+import { epicZoneShortLabel } from '@/data/epicDungeonZones';
 import { assetSlug } from '@/lib/assetSlug';
+import { canLimitTrain } from '@/lib/calculator';
 
 import type { InputValues, CharMeta } from '@/types';
 
@@ -17,28 +18,20 @@ function toTimeStr(sessions: number): string {
   return `${sessions / 2}시간`;
 }
 
-// 박스 셀 — 라벨(위) · (아이콘) · 값(아래) 세로 중앙정렬.
-// 높이 고정 + 긴 텍스트는 2줄 말줄임 → 한 셀만 길어져 행이 커지는 것을 방지.
+// 가로형 셀 — [아이콘] 라벨 ········ 값. 한 줄이라 세로로 항목을 많이 넣을 수 있다
+// (세로 박스형은 한 칸이 84px이라 네댓 항목만 넣어도 카드가 길어졌다).
+//
+// ⚠️ 줄어드는 쪽은 '값'이다. 라벨은 shrink-0 — 라벨이 잘리면 무슨 항목인지조차 알 수 없다.
+//    반대로 두면 '에픽 …', '사 …'처럼 라벨만 사라진다.
 function Cell({ label, icon, children }: { label: string; icon?: string; children: React.ReactNode }) {
-  const isText = typeof children === 'string';
   return (
-    <div className="h-[84px] flex flex-col items-center justify-center text-center gap-1 rounded-lg border border-gray-200 dark:border-zinc-700 p-1.5 min-w-0 overflow-hidden">
-      <p className="text-[11px] text-gray-400 dark:text-zinc-500 leading-none shrink-0">{label}</p>
-      {icon && <img src={`/icons/${assetSlug(icon)}.png`} alt="" className="w-6 h-6 object-contain shrink-0" />}
-      <div
-        className={'text-[12px] text-gray-700 dark:text-zinc-200 leading-tight break-words min-w-0' + (isText ? ' line-clamp-2' : '')}
-        title={isText ? (children as string) : undefined}
-      >
+    <div className="h-9 flex items-center gap-1 rounded-lg border border-gray-200 dark:border-zinc-700 px-1.5 min-w-0 overflow-hidden">
+      {icon && <img src={`/icons/${assetSlug(icon)}.png`} alt="" className="w-5 h-5 object-contain shrink-0" />}
+      <p className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400 leading-none whitespace-nowrap shrink-0">{label}</p>
+      <div className="ml-auto pl-1 text-[12px] font-semibold text-gray-800 dark:text-zinc-100 leading-tight text-right min-w-0 truncate">
         {children}
       </div>
     </div>
-  );
-}
-
-// 부스터 개수 — 기간은 제목('30분/1일 부스터')에 있으므로 값은 같은 순서로 개수만 적는다
-function Boosters({ min30, day1 }: { min30: number; day1: number }) {
-  return (
-    <span className="whitespace-nowrap">{min30}개 / {day1}개</span>
   );
 }
 
@@ -68,14 +61,29 @@ export default function InputSummaryCard({ inputs, meta: _meta, onEditInfo }: Pr
         </button>
         )}
       </CardHeader>
-      {/* 3열 2행 정사각 박스 그리드 */}
-      <div className="grid grid-cols-3 gap-2 px-4 py-3">
+      {/* 2열 가로형 — 사냥터만 이름이 길어 한 행을 다 쓴다 */}
+      <div className="grid grid-cols-2 gap-1.5 px-4 py-3">
         <Cell label="일 평균 재획" icon="소재비">{toTimeStr(inputs.dailySessions)}</Cell>
-        <Cell label="30분/1일 부스터" icon="VIP 부스터"><Boosters min30={inputs.booster30min} day1={inputs.booster1day} /></Cell>
+        {/* 룬·버닝은 뺀 값 — 부스터에만 더해지는 둘과 달리 이건 사냥 경험치 전반에 걸린다.
+            아이콘은 정보 수정 창의 '추가 경험치' 줄과 같은 걸 쓴다 */}
+        <Cell label="추가 경험치" icon="추가 경험치 50%">{inputs.expBonus.toLocaleString('ko-KR')}%</Cell>
+
+        <Cell label="30분 부스터" icon="VIP 부스터">{inputs.booster30min}개</Cell>
+        <Cell label="1일 부스터" icon="VIP 부스터">{inputs.booster1day}개</Cell>
+
         <Cell label="마스터라벨" icon="마스터라벨">{inputs.masterLabelCount}부위</Cell>
-        <Cell label="에픽 던전" icon={inputs.epicDungeonZone}>{displayLabel(inputs.epicDungeonZone)}</Cell>
+        {/* 레벨이 낮거나 수련 지역 밖이면 쓸 수 없다 — 효율표와 같은 판단(canLimitTrain)을 쓴다 */}
+        <Cell label="한계 수련" icon="한계 수련">
+          {canLimitTrain(inputs) ? `${inputs.limitTrainingStage}단계` : '-'}
+        </Cell>
+
         <Cell label="몬스터파크" icon={inputs.monsterParkZone}>{inputs.monsterParkZone}</Cell>
-        <Cell label="사냥터" icon={inputs.huntingRegion}>{inputs.huntingGround}</Cell>
+        <Cell label="에픽 던전" icon={inputs.epicDungeonZone}>{epicZoneShortLabel(inputs.epicDungeonZone)}</Cell>
+
+        {/* 사냥터 이름이 제일 길다('울티마 폴리스 칼리고 나루터 1') — 한 행을 다 줘서 안 잘리게 */}
+        <div className="col-span-2">
+          <Cell label="사냥터" icon={inputs.huntingRegion}>{inputs.huntingGround}</Cell>
+        </div>
       </div>
     </div>
   );

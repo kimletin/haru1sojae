@@ -16,6 +16,29 @@ function m(level: number, count: number): MobGroup {
   return { level, count };
 }
 
+/** 좁은 칸에서 쓰는 짧은 지역 이름 — 적힌 지역만 줄이고 나머지는 원래 이름 그대로.
+ *  정보 수정 창의 아이콘 타일처럼 글자가 한 줄에 들어가야 하는 자리에서 쓴다.
+ *  ⚠️ 계산·저장 키는 원래 이름이다 — 화면 글자만 바꾼다. */
+const REGION_SHORT_LABEL: Readonly<Record<string, string>> = {
+  '울티마 폴리스': '울티마',
+};
+export function regionShortLabel(name: string): string {
+  return REGION_SHORT_LABEL[name] ?? name;
+}
+
+/** 지역에 들어갈 수 있는 최소 레벨 — 지역 안 몹 레벨 중 가장 낮은 값 */
+export function regionMinLevel(region: HuntingRegion): number {
+  return Math.min(...region.grounds.flatMap(g => g.mobs.map(mob => mob.level)));
+}
+
+/** 'Lv.295-299' — 지역 안 몹 레벨의 최소~최대.
+ *  정보 수정 창과 사냥터 탭이 같이 쓴다. 새 지역을 넣어도 여기서 저절로 나오므로
+ *  화면 쪽에 레벨 범위를 손으로 적어 두지 않는다. */
+export function regionLevelRange(region: HuntingRegion): string {
+  const levels = region.grounds.flatMap(g => g.mobs.map(mob => mob.level));
+  return `Lv.${Math.min(...levels)}-${Math.max(...levels)}`;
+}
+
 export const HUNTING_REGIONS: HuntingRegion[] = [
   {
     name: '세르니움',

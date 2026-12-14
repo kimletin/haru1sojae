@@ -83,6 +83,7 @@ export const ASSET_SLUGS: Record<string, string> = {
   "루나": "Luna",
   "마스터라벨": "MasterLabel",
   "한계 수련": "LimitTraining",
+  "사냥터 버닝": "Burning",
   "마스터라벨 성장 플러스": "MasterLabelPlus",
   "먹그늘 나비": "1",
   "먹자국 담비": "2",
@@ -303,11 +304,9 @@ export const ASSET_SLUGS: Record<string, string> = {
   // 정적 이미지 캐시(1주) 때문에 재방문자에게 최대 1주간 옛 이미지가 보인다
   "main banner": "MainBanner20261102",
   // ── '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 삭제
-  "사막에 눈이 내리면": "WhiteArcs",
   "사막의 함박눈": "DesertSnow",
   "혹한의 폭실리언 결정": "FrigidPuxillianCrystal",
   // ── '골드리치의 비밀금고' 이벤트 한정(2026-12-17 ~ 2027-01-20) — 종료 후 삭제
-  "골드리치의 비밀금고": "GoldrichSafe",
   // ── 추가 경험치 획득량 모달(data/expDoping.ts) 항목 — '챌린저스'는 위에 이미 있다 ──
   "메르 링크": "ElfBlessing",
   "제로 유니온": "ZeroUnion",

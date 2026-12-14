@@ -212,46 +212,6 @@ export function calcBlueberryByTarget(startLevel: number, startExpPct: number, t
   return { count: totalCount, gainedExp: Math.round(totalGained), gainPct, finalLevel: lv, finalPct };
 }
 
-// 누적 경험치 변환 (서비스 하한 레벨 기준) — 역산 시뮬레이터 공용
-function cumExpOf(level: number, pct: number): number {
-  let sum = 0;
-  for (let l = MIN_LEVEL; l < level; l++) sum += LEVEL_EXP[l]?.required ?? 0;
-  sum += (pct / 100) * (LEVEL_EXP[level]?.required ?? 0);
-  return sum;
-}
-// 목표에 정확히 도달하는 "가장 낮은 시작 레벨"과 그 경험치%를 찾음.
-// 버닝 BEYOND MAX는 레벨을 건너뛰어(284→286) 도달 위치가 시작에 대해 단조롭지 않으므로,
-// 레벨을 낮은 쪽부터 스캔하고 각 레벨 내부에서만 이분탐색(레벨 내부는 단조)한다.
-export function findStartForTarget(
-  targetLevel: number,
-  forward: (startLevel: number, startPct: number) => { finalLevel: number; finalPct: number },
-): { startLevel: number; startPct: number } | null {
-  const targetCum = cumExpOf(targetLevel, 0);
-  const fcum = (L: number, p: number) => {
-    const r = forward(L, p);
-    return cumExpOf(r.finalLevel, r.finalPct);
-  };
-  for (let L = MIN_LEVEL; L < targetLevel; L++) {
-    if (!LEVEL_EXP[L]) continue;
-    const f0 = fcum(L, 0);
-    const fTop = fcum(L, 100 * (1 - 1e-12));
-    if (f0 <= targetCum && targetCum <= fTop) {
-      let lo = 0, hi = 100;
-      for (let i = 0; i < 60; i++) {
-        const mid = (lo + hi) / 2;
-        if (fcum(L, mid) >= targetCum) hi = mid; else lo = mid;
-      }
-      return { startLevel: L, startPct: hi };
-    }
-  }
-  return null;
-}
-
-// 역산 시뮬레이터 결과 (공용)
-export type RevStartResult =
-  | { ok: true; startLevel: number; startPct: number; targetLevel: number }
-  | { ok: false; msg: string };
-
 // EXP 교환권은 종류가 늘어도 계산이 동일하고 레벨별 경험치 테이블만 다르다 → expTable로 주입
 export function calcCouponByCount(startLevel: number, startExpPct: number, count: number, beyond: boolean, expTable: Record<number, number> = SUPER_EXP_COUPON) {
   let lv = startLevel;

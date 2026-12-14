@@ -133,9 +133,46 @@ export function getBase30DayExp(inputs: InputValues): number {
  *     ExpBonusModal에 룬·버닝 항목이 없어 expBonus에 안 섞이므로, 따로 뺄 것도 없다 —
  *     모달에 룬·버닝을 넣게 되면 그때는 여기서 그 둘을 빼고 곱해야 한다. */
 /** 추가 경험치 획득량을 배율로. 정보 수정의 이중 모달(ExpBonusModal)이 채우는 값이다.
- *  ⚠️ 도핑 항목별 %는 data/expDoping.ts 한 곳에 있다 — 여기서 다시 정의하지 말 것. */
+ *  ⚠️ 도핑 항목별 %는 data/expDoping.ts 한 곳에 있다 — 여기서 다시 정의하지 말 것.
+ *  ⚠️ 룬은 여기 안 들어간다 — getBoosterExpMult 참고. */
 export function getExpBonusMult(inputs: InputValues): number {
   return 1 + (inputs.expBonus ?? 0) / 100;
+}
+
+/** 룬 단계별 추가 경험치 % — index가 runeStage(0=없음 / 1=일반 / 2=축복) */
+export const RUNE_STAGES = [
+  { label: '없음',     pct: 0 },
+  { label: '일반 룬',   pct: 100 },
+  { label: '축복의 룬', pct: 200 },
+] as const;
+
+/** 고른 룬의 % */
+export function getRunePct(inputs: InputValues): number {
+  return RUNE_STAGES[inputs.runeStage]?.pct ?? 0;
+}
+
+/** 부스터 경험치에 쓰는 배율 — 추가 경험치 + 룬 + 버닝. 셋 다 덧셈이다.
+ *
+ *  부스터는 도핑 항목들과 셈이 다르다. 도핑은 '이걸 더 켜면 얼마가 더 들어오나'라
+ *  기준 경험치(base30)에 자기 %만 곱하면 끝이고 다른 보너스와 무관하다 — 수식상 보너스합이
+ *  상쇄돼 사라진다. 반면 부스터는 받는 경험치 자체라 그때 걸려 있는 보너스 전부에 비례한다.
+ *
+ *  ⚠️ 룬·버닝을 expBonus에 그냥 더하면 안 된다 — 한계 수련 배율은 이 둘을 받지 않는다(확인됨).
+ *     그래서 따로 들고 여기서만 합친다. */
+export function getBoosterExpMult(inputs: InputValues): number {
+  return boosterMultFromPct(getBoosterBonusPct(inputs));
+}
+
+/** 부스터가 받는 보너스 합(%) — 추가 경험치 + 룬 + 버닝.
+ *  셋 다 덧셈이라 화면에는 합계 하나만 보여 주면 된다(표·시뮬레이터의 입력칸이 이 값이다). */
+export function getBoosterBonusPct(inputs: InputValues): number {
+  return (inputs.expBonus ?? 0) + getRunePct(inputs) + (inputs.burningPct ?? 0);
+}
+
+/** 보너스 합(%) → 배율. 캐릭터 없이 숫자만으로 계산할 때 쓴다
+ *  (캐릭터를 추가하지 않은 사람도 표·시뮬레이터를 쓸 수 있어야 한다). */
+export function boosterMultFromPct(pct: number): number {
+  return 1 + pct / 100;
 }
 
 export const LIMIT_TRAINING_MIN_LEVEL = 290;

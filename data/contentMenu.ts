@@ -20,19 +20,14 @@ export interface MenuItem {
 // ⚠️ 이벤트 항목이 하나도 없을 때 event·period가 타입에서 사라지지 않게 MenuItem[]을 명시한다
 //    (ExpContentsTab의 휘장·기간 렌더가 두 필드를 읽는다)
 export const MENU_ITEMS: MenuItem[] = [
-  // '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 삭제
-  // (이 항목 · data/desertSnow.ts · scripts/gen-mob-derived.mts의 함박눈 블록 ·
-  //  data/assetSlugs.ts 3줄 · ExpContentsTab의 DESERT_SNOW_FACILITIES ·
-  //  data/boosterItems.ts의 FRIGID_PUXILLIAN_CRYSTAL · 아이콘 3개)
-  { key: 'desertsnow', label: '사막에 눈이\n내리면', icon: '사막에 눈이 내리면', event: true, period: '12/17-2/17' },
-  // '골드리치의 비밀금고' 이벤트 한정(2026-12-17 ~ 2027-01-20) — 종료 후 삭제
-  // (이 항목 · data/assetSlugs.ts 3줄 · data/boosterItems.ts의 GOLDRICH_BANK ·
-  //  ExpContentsTab의 GOLDRICH_ITEMS · 아이콘 2개)
-  { key: 'goldrich', label: '골드리치의\n비밀금고', icon: '골드리치의 비밀금고', event: true, period: '12/17-1/20' },
   { key: 'epicdungeon', label: '에픽 던전', icon: '앵글러컴퍼니' },
   { key: 'monsterpark', label: '몬스터파크', icon: '몬스터파크' },
   { key: 'treasurehunter', label: '트레져 헌터', icon: '트레져 헌터' },
   { key: 'divemap',    label: '잠수맵', icon: 'MVP 리조트' },
+  // 부스터류(사냥터 몹 배수형) — 상시 메뉴. 이벤트 아이템은 상단 탭에 EVENT 휘장을 달고 들어간다
+  // (2026-12-17 추가분: 혹한의 폭실리언 결정 ~2/17 · 골드리치의 저금통 ~1/20 —
+  //  기간이 끝나면 data/boosterItems.ts에서 그 상수와 ExpContentsTab의 BOOSTER_TABS 항목만 지우면 된다)
+  { key: 'booster',    label: '부스터', icon: 'VIP 부스터' },
   { key: 'expcoupon',   label: 'EXP 교환권', icon: '상급 EXP 교환권' },
   { key: 'farm',        label: '농장 입장권', icon: '메카베리 농장' },
 ];

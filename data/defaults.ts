@@ -38,6 +38,9 @@ export const DEFAULT_INPUTS: InputValues = {
   epicDungeonZone: '하이마운틴',
   monsterParkZone: '세르니움',
   limitTrainingStage: 7,
+  // 보통 룬을 밟고 쓴다 — 1 = 일반 룬(+100%). RUNE_STAGES의 index다
+  runeStage: 1,
+  burningPct: 0,
   boosterRate: 0.5,
 };
 

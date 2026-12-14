@@ -14,13 +14,13 @@ import { CRIMSON_MEKABERRY_EXP } from '@/data/crimsonMekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
 import { MENU_ITEMS, CONTENT_KEYS } from '@/data/contentMenu';
 import { MONSTER_EXP } from '@/data/monsterExp';
-import { FRIGID_PUXILLIAN_CRYSTAL, GOLDRICH_BANK, boosterExpPerUse, type BoosterItem } from '@/data/boosterItems';
+import { boosterExpPerUse, VIP_BOOSTER, FRIGID_PUXILLIAN_CRYSTAL, GOLDRICH_BANK, type BoosterItem } from '@/data/boosterItems';
+import { boosterMultFromPct } from '@/lib/calculator';
 import type { SundayType } from '@/types';
 import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 import { pctNoSign, canShowPct, type ExpTableProps } from '@/components/expContents/shared';
 import SubTabs from '@/components/expContents/SubTabs';
-import PendingNotice from '@/components/table/PendingNotice';
 import { SingleTable } from '@/components/expContents/SingleTable';
 import EpicDungeonSection from '@/components/expContents/EpicDungeonSection';
 import TreasureHunterSection from '@/components/expContents/TreasureHunterSection';
@@ -53,6 +53,9 @@ interface Props {
   todayExpRate?: number | null;
   slotKey?: number;
   hasCharacter?: boolean;
+  /** 부스터가 받는 보너스 합(%) — 추가 경험치 + 룬 + 버닝(getBoosterBonusPct).
+   *  표 아래 입력칸의 시작값이고, 거기서 고쳐 쓸 수 있다. */
+  boosterBonus?: number;
   /** 선택된 메뉴 키(/cont/<키>). 없거나 모르는 키면 첫 메뉴 */
   selected?: string | null;
   onSelect: (key: string) => void;
@@ -67,30 +70,36 @@ interface SubChoice {
   label: string;
   icon: string;
   data: Record<number, number>;
+  /** 이벤트 한정이면 기간('M/D-M/D') — 상단 탭에 EVENT 휘장이 붙는다 */
+  eventPeriod?: string;
 }
 
 // 잠수맵 — 2026-12-17 패치로 사우나가 리조트와 같은 값이 되어 하나로 합쳤다(data/vipSauna.ts 참고).
-// 선택지가 하나뿐이라 EXP 교환권처럼 탭 하나만 띄운다. 다시 갈라지면 여기에 항목만 더하면 된다.
-const DIVE_FACILITIES: SubChoice[] = [
-  { name: '사우나/리조트', label: '사우나/리조트', icon: 'MVP 리조트', data: DIVE_MAP_EXP },
-];
-
-// '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 삭제.
-// 계산이 1시간 경험치 하나로 끝나는 건 잠수맵과 똑같아서 표·시뮬레이터를 그대로 공유한다.
-const DESERT_SNOW_FACILITIES: SubChoice[] = [
-  { name: '사막의 함박눈', label: '사막의 함박눈', icon: '사막의 함박눈', data: DESERT_SNOW_EXP },
-];
-
-// 사냥터 몹 배수형 아이템(data/boosterItems.ts) — 행이 캐릭터 레벨이 아니라 몬스터 레벨이라
-// 잠수맵 계열과 표 기준이 다르다. 한 메뉴 안에서 기준이 갈리는 건 여기가 처음이다.
+// '사막의 함박눈'은 1시간 경험치 하나로 끝나는 계산이 잠수맵과 똑같아서 같은 표·시뮬레이터를 쓴다 —
+// 그래서 이벤트 메뉴를 따로 두지 않고 여기 탭으로 넣는다.
 //
-// '사막에 눈이 내리면'은 기준이 다른 표 둘을 한 메뉴에 담는다 —
-//   혹한의 폭실리언 결정 = 사냥터 몹 레벨 기준, 1개당 경험치 (시뮬레이터 없음)
-//   사막의 함박눈      = 캐릭터 레벨 기준, 1시간 경험치 (시뮬레이터 있음)
-const DESERT_SNOW_TABS: (SubChoice | BoosterItem)[] = [FRIGID_PUXILLIAN_CRYSTAL, DESERT_SNOW_FACILITIES[0]];
+// '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 지울 것:
+//   이 함박눈 줄 · data/desertSnow.ts · scripts/gen-mob-derived.mts의 함박눈 블록 ·
+//   data/assetSlugs.ts의 '사막의 함박눈' · 아이콘 DesertSnow.png
+//   (부스터 쪽 혹한의 폭실리언 결정은 BOOSTER_TABS 주석 참고)
+const DIVE_FACILITIES: SubChoice[] = [
+  { name: '사막의 함박눈', label: '사막의 함박눈', icon: '사막의 함박눈', data: DESERT_SNOW_EXP, eventPeriod: '12/17-2/17' },
+  { name: 'VIP 사우나/MVP 리조트', label: 'VIP 사우나/MVP 리조트', icon: 'MVP 리조트', data: DIVE_MAP_EXP },
+];
 
-// '골드리치의 비밀금고' 이벤트 한정(2026-12-17 ~ 2027-01-20) — 종료 후 삭제
-const GOLDRICH_ITEMS: BoosterItem[] = [GOLDRICH_BANK];
+// 부스터 메뉴의 상단 탭 — 사냥터 몹 배수형 아이템(data/boosterItems.ts).
+// 행이 캐릭터 레벨이 아니라 몬스터 레벨이라 잠수맵 계열과 표 기준이 다르다.
+//
+// 이벤트 한정 둘은 기간이 끝나면 이 줄과 data/boosterItems.ts의 상수만 지우면 된다
+// (혹한의 폭실리언 결정 ~2027-02-17 · 골드리치의 저금통 ~2027-01-20).
+const BOOSTER_TABS: BoosterItem[] = [FRIGID_PUXILLIAN_CRYSTAL, GOLDRICH_BANK, VIP_BOOSTER];
+
+// 이벤트 탭을 품은 메뉴 — 좌측 메뉴 버튼에도 EVENT 휘장을 단다.
+// 위 배열에서 끌어오므로 기간이 끝나 탭을 지우면 휘장도 알아서 사라진다.
+const EVENT_MENU_KEYS: ReadonlySet<string> = new Set([
+  ...(BOOSTER_TABS.some(b => b.eventPeriod) ? ['booster'] : []),
+  ...(DIVE_FACILITIES.some(f => f.eventPeriod) ? ['divemap'] : []),
+]);
 
 // EXP 교환권 메뉴의 상단 탭 — 지금은 상급 하나뿐. 다른 메뉴와 모양을 맞추려고 한 칸이라도 둔다
 // (퍼스널 EXP 교환권은 퍼스널 버닝 이벤트 종료(2026-11-18)와 함께 제거했다)
@@ -107,7 +116,7 @@ const FARMS: (SubChoice & { minLevel: number; sim: 'blue' | 'meka' })[] = [
 ];
 
 export default function ExpContentsTab({
-  charLevel, monsterLevel, monsterParkBonus, monsterParkZone, epicDungeonBonus = 0, treasureBonus = 0, todayExpRate, slotKey, hasCharacter = true,
+  charLevel, monsterLevel, monsterParkBonus, monsterParkZone, epicDungeonBonus = 0, treasureBonus = 0, todayExpRate, slotKey, hasCharacter = true, boosterBonus = 0,
   selected: selectedKey, onSelect,
 }: Props) {
   // 레벨로 유추하지 않고 사용자가 고른 지역을 그대로 쓴다(효율표와 같은 기준)
@@ -117,20 +126,15 @@ export default function ExpContentsTab({
   const isHub = !selectedKey || !CONTENT_KEYS.includes(selectedKey);
   const selected = isHub ? MENU_ITEMS[0].key : selectedKey;
 
-  // '사막에 눈이 내리면' 상단 탭 — 함박눈(캐릭터 레벨)과 혹한의 결정(몬스터 레벨) 중 하나
-  const [desertTab, setDesertTab] = useState(DESERT_SNOW_TABS[0].name);
-
-  // 사냥터 몹 배수형 아이템이 선택됐는지 — 선택됐으면 표 기준이 몬스터 레벨로 바뀐다
+  // 부스터 탭 — 사냥터 몹 배수형이라 표 기준이 몬스터 레벨이다
+  const [boosterTab, setBoosterTab] = useState(BOOSTER_TABS[0].name);
   const booster: BoosterItem | null =
-    selected === 'goldrich'   ? GOLDRICH_ITEMS[0]
-    : selected === 'desertsnow' && desertTab === FRIGID_PUXILLIAN_CRYSTAL.name ? FRIGID_PUXILLIAN_CRYSTAL
-    : null;
+    selected === 'booster' ? (BOOSTER_TABS.find(b => b.name === boosterTab) ?? BOOSTER_TABS[0]) : null;
 
-  // 잠수맵 — 일반('사우나/리조트')과 이벤트('사막의 함박눈')가 같은 모양이라
-  // 표·시뮬레이터를 공유하고 어느 메뉴냐만 여기서 갈라진다. 각각 선택지는 하나뿐이다.
-  const isDiveLike = selected === 'divemap' || (selected === 'desertsnow' && booster == null);
-  const diveFacilities = selected === 'desertsnow' ? DESERT_SNOW_FACILITIES : DIVE_FACILITIES;
-  const dive = diveFacilities[0];
+  // 잠수맵 — 사우나/리조트와 사막의 함박눈이 같은 모양이라 표·시뮬레이터를 공유한다
+  const [diveTab, setDiveTab] = useState(DIVE_FACILITIES[0].name);
+  const isDiveLike = selected === 'divemap';
+  const dive = DIVE_FACILITIES.find(f => f.name === diveTab) ?? DIVE_FACILITIES[0];
 
   // 교환권 표·시뮬레이터 — 지금은 EXP 교환권 메뉴의 상급 하나뿐이지만, 상단 탭이 다시 늘어날 수
   // 있어 분기 모양을 그대로 둔다(퍼스널 교환권 탭이 있던 자리)
@@ -141,6 +145,14 @@ export default function ExpContentsTab({
   // 농장 선택 (블루베리 / 메카베리 / 크림슨 메카베리)
   const [farmType, setFarmType] = useState(FARMS[0].name);
   const farm = FARMS.find(f => f.name === farmType) ?? FARMS[0];
+
+  // 부스터 표의 추가 경험치 — 캐릭터의 보너스 합(추가 경험치 + 룬 + 버닝)으로 시작하고,
+  // 표 아래에서 고쳐 볼 수 있다(에픽 던전과 같은 방식). 셋 다 덧셈이라 합계 하나로 충분하다.
+  const [boosterBonusInput, setBoosterBonusInput] = useState(boosterBonus > 0 ? String(boosterBonus) : '');
+  useEffect(() => {
+    setBoosterBonusInput(boosterBonus > 0 ? String(boosterBonus) : '');
+  }, [boosterBonus, boosterTab]);
+  const boosterMult = boosterMultFromPct(parseFloat(boosterBonusInput) || 0);
 
   // 몬스터파크 보약 체크박스
   const [parkBonusInput, setParkBonusInput] = useState(monsterParkBonus > 0 ? String(monsterParkBonus) : '');
@@ -159,10 +171,9 @@ export default function ExpContentsTab({
   };
 
   // 메뉴 하나가 여러 종류를 품는 콘텐츠 — 표/시뮬레이터 위에 상단 선택 버튼을 띄운다
-  const subChoices: { items: Pick<SubChoice, 'name' | 'label' | 'icon'>[]; current: string; set: (name: string) => void } | null =
-    selected === 'desertsnow' ? { items: DESERT_SNOW_TABS, current: desertTab,    set: setDesertTab }
-    : selected === 'goldrich' ? { items: GOLDRICH_ITEMS,   current: GOLDRICH_ITEMS[0].name, set: () => {} }
-    : isDiveLike                ? { items: diveFacilities, current: dive.name, set: () => {} }
+  const subChoices: { items: Pick<SubChoice, 'name' | 'label' | 'icon' | 'eventPeriod'>[]; current: string; set: (name: string) => void } | null =
+    selected === 'booster'    ? { items: BOOSTER_TABS,     current: boosterTab, set: setBoosterTab }
+    : isDiveLike                ? { items: DIVE_FACILITIES, current: diveTab,    set: setDiveTab }
     : selected === 'expcoupon'  ? { items: COUPON_TABS,     current: COUPON_TABS[0].name, set: () => {} }
     : selected === 'farm'       ? { items: FARMS,           current: farmType,     set: setFarmType }
     : null;
@@ -179,7 +190,14 @@ export default function ExpContentsTab({
   const splitProps: ExpTableProps | null =
     // 배수형은 행이 몬스터 레벨이라 '나' 표시가 사냥터 몹 레벨이고, %의 분모는 캐릭터 레벨이다
     // (경험치를 받는 쪽은 캐릭터 — 트레져 헌터 표와 같은 이유)
-    booster ? { title: booster.name, valueLabel: '1개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '몬스터 레벨', showPct: canShowPct(hasCharacter, charLevel), pctLevel: charLevel, rows: boosterLevels.map(lv => ({ level: lv, value: boosterExpPerUse(booster, MONSTER_EXP[lv]), isMe: lv === monsterLevel, ...commonRowProps })) }
+    booster ? { title: booster.name, valueLabel: '1개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '몬스터 레벨', showPct: canShowPct(hasCharacter, charLevel), pctLevel: charLevel, rows: boosterLevels.map(lv => ({ level: lv, value: boosterExpPerUse(booster, MONSTER_EXP[lv]) * (booster.takesExpBonus ? boosterMult : 1), isMe: lv === monsterLevel, ...commonRowProps })),
+        // '순경험치 N배'인 이벤트 아이템은 추가 경험치를 안 받아 칸을 숨긴다(takesExpBonus)
+        footer: booster.takesExpBonus ? (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-gray-500 dark:text-zinc-400">추가 경험치</span>
+            <SimNumInput value={boosterBonusInput} onChange={setBoosterBonusInput} unit="%" pad="4" width="w-16" height="h-[22px]" max={99999} />
+          </div>
+        ) : undefined }
     : isDiveLike ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: dive.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : coupon ? { title: coupon.name, valueLabel: '1000개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: coupon.data[lv] != null ? coupon.data[lv] * 1000 : null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : selected === 'farm' ? { title: farm.name, headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => lv >= farm.minLevel).map(lv => ({ level: lv, value: farm.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
@@ -220,7 +238,10 @@ export default function ExpContentsTab({
     ) : null;
 
   // 좌측 메뉴 버튼
-  const renderMenuButton = (item: typeof MENU_ITEMS[number], active: boolean) => (
+  const renderMenuButton = (item: typeof MENU_ITEMS[number], active: boolean) => {
+    // 메뉴 자체가 이벤트 한정이거나(MENU_ITEMS의 event), 이벤트 탭을 품고 있으면 휘장을 단다
+    const isEvent = item.event || EVENT_MENU_KEYS.has(item.key);
+    return (
     <button
       key={item.key}
       onClick={() => onSelect(item.key)}
@@ -229,14 +250,14 @@ export default function ExpContentsTab({
         (active
           ? 'bg-orange-500 text-white '
           : 'bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-zinc-700 ') +
-        // 이벤트 한정 메뉴(MENU_ITEMS의 event: true)는 노란 테두리로 표시
-        (item.event
+        // 이벤트 메뉴는 노란 테두리로 표시
+        (isEvent
           ? 'border-yellow-400'
           : active ? 'border-orange-500' : 'border-gray-200 dark:border-zinc-600')
       }
     >
       {/* 이벤트 메뉴 휘장 — 버튼 좌상단 모서리에 걸쳐 붙인다 */}
-      {item.event && (
+      {isEvent && (
         <span className="absolute -top-1.5 -left-1.5 px-1.5 py-px rounded-md bg-orange-600 text-white text-[10px] font-bold leading-tight shadow-sm ring-2 ring-white dark:ring-zinc-900 pointer-events-none">
           EVENT
         </span>
@@ -253,7 +274,8 @@ export default function ExpContentsTab({
         )}
       </span>
     </button>
-  );
+    );
+  };
 
   return (
     <div className="flex flex-col lg:flex-row gap-4 lg:items-stretch">
@@ -274,14 +296,11 @@ export default function ExpContentsTab({
       /* 우측 콘텐츠 영역: 콜아웃(블루베리/메카베리) + 표/시뮬레이터
          상단 선택 버튼 · 농장 팁 콜아웃 · 표/시뮬레이터 사이는 에픽 던전·트레져 헌터와 같은 6px */
       <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-        {/* 실측 전이라 가정으로 들어간 값이 있으면 맨 위에 알린다 (data/pendingValues.ts).
-            효율표가 아니라 여기 둔 이유 — 해당 값들이 전부 이 탭의 표(농장·이벤트)에 있다. */}
-        <PendingNotice />
         {/* 하위 종류 선택(잠수맵 / EXP 교환권 / 농장) — 표+시뮬레이터 전체 폭을 덮도록 맨 위에 둔다.
             농장 팁 콜아웃보다도 위 — 선택에 따라 팁 내용이 바뀌므로 버튼이 먼저 와야 읽힌다. */}
         {subChoices && (
           <SubTabs
-            items={subChoices.items.map(it => ({ key: it.name, label: it.label, icon: it.icon }))}
+            items={subChoices.items.map(it => ({ key: it.name, label: it.label, icon: it.icon, eventPeriod: it.eventPeriod }))}
             current={subChoices.current}
             onSelect={subChoices.set}
           />
@@ -374,9 +393,9 @@ export default function ExpContentsTab({
             {selected !== 'treasurehunter' && <div className={newLayout ? 'flex-1 flex flex-col gap-4' : 'flex-1 lg:self-start flex flex-col gap-4'}>
               {booster ? (
                 // key = 아이템 → 메뉴·탭을 바꾸면 입력값과 결과가 초기화된다
-                <BoosterSimulator key={booster.name} item={booster} charLevel={charLevel} monsterLevel={monsterLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} />
+                <BoosterSimulator key={booster.name} item={booster} charLevel={charLevel} monsterLevel={monsterLevel} hasCharacter={hasCharacter} bonusPct={boosterBonusInput} onBonusPctChange={setBoosterBonusInput} todayExpRate={todayExpRate} slotKey={slotKey} />
               ) : isDiveLike ? (
-                // key = 선택한 상단 탭 → 탭을 바꾸면 시뮬레이터·목표 레벨 역산 입력값이 초기화된다
+                // key = 선택한 상단 탭 → 탭을 바꾸면 시뮬레이터 입력값이 초기화된다
                 // (같은 컴포넌트를 쓰는 메카베리↔크림슨에서 이전 표로 계산한 결과가 남는 것도 막는다)
                 <VipSaunaSimulator key={dive.name} charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} expTable={dive.data} />
               ) : coupon ? (

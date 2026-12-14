@@ -4,9 +4,10 @@ import CardHeader from '@/components/ui/CardHeader';
 import { assetSlug } from '@/lib/assetSlug';
 
 import { useState, useRef, useEffect } from 'react';
-import { HUNTING_REGIONS, type HuntingGround } from '@/data/huntingGrounds';
+import { HUNTING_REGIONS, regionLevelRange, type HuntingGround } from '@/data/huntingGrounds';
 import { MONSTER_EXP } from '@/data/monsterExp';
 import { getMonstersAtMap } from '@/data/regionMonsters';
+import { authenticForceLabel } from '@/data/authenticForce';
 import HuntingGroundDetailModal from '@/components/hunt/HuntingGroundDetailModal';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 import { rankColor, RankBadge, computeTieRanks } from '@/components/ui/ranking';
@@ -27,17 +28,6 @@ interface Props {
   onAddCharacter?: () => void;
 }
 
-const REGION_LEVEL_RANGE: Record<string, string> = {
-  '세르니움':   'Lv.260-264',
-  '아르크스':   'Lv.265-269',
-  '오디움':     'Lv.270-274',
-  '도원경':     'Lv.275-279',
-  '아르테리아': 'Lv.280-284',
-  '카르시온':   'Lv.285-289',
-  '탈라하트':   'Lv.290-294',
-  '기어드락':   'Lv.295-299',
-  '울티마 폴리스': 'Lv.300-304',
-};
 
 export default function HuntingGroundTab({ charLevel, huntingRegion, huntingGround, hasCharacter = true, onAddCharacter }: Props) {
   const [selectedRegion, setSelectedRegion] = useState(huntingRegion || '세르니움');
@@ -87,7 +77,7 @@ export default function HuntingGroundTab({ charLevel, huntingRegion, huntingGrou
             <img src={`/icons/${assetSlug(r.name)}.png`} alt="" className="w-8 h-8 shrink-0 object-contain" />
             <div className="font-semibold">{r.name}</div>
             <div className={'text-[10px] mt-0.5 ' + (selectedRegion === r.name ? 'text-orange-100' : 'text-gray-400 dark:text-zinc-500')}>
-              {REGION_LEVEL_RANGE[r.name]}
+              {regionLevelRange(r)}
             </div>
           </button>
         ))}
@@ -103,17 +93,16 @@ export default function HuntingGroundTab({ charLevel, huntingRegion, huntingGrou
         <CardHeader title={region.name} className="shrink-0" />
         <div ref={scrollRef} className="overflow-y-auto flex-1 min-h-0">
           <table className="table-fixed text-[12px] lg:text-sm border-collapse w-full">
+            {/* 사냥터 칸은 '이름 (⬢포스) 나'가 들어가 제일 넓다 */}
             <colgroup>
-              <col style={{ width: '42%' }} />
-              <col style={{ width: '22%' }} />
-              <col style={{ width: '17%' }} />
-              <col style={{ width: '19%' }} />
+              <col style={{ width: '56%' }} />
+              <col style={{ width: '24%' }} />
+              <col style={{ width: '20%' }} />
             </colgroup>
             <thead>
               <tr className="bg-gray-100 dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-600">
                 <th className="text-center px-4 py-2 text-gray-600 dark:text-zinc-400 font-bold whitespace-nowrap">사냥터</th>
                 <th className="text-center px-4 py-2 text-gray-600 dark:text-zinc-400 font-bold whitespace-nowrap">몬스터 레벨</th>
-                <th className="text-center px-4 py-2 text-gray-600 dark:text-zinc-400 font-bold whitespace-nowrap">마리수</th>
                 <th className="text-center px-4 py-2 text-gray-600 dark:text-zinc-400 font-bold whitespace-nowrap">세부 정보</th>
               </tr>
             </thead>
@@ -134,15 +123,14 @@ export default function HuntingGroundTab({ charLevel, huntingRegion, huntingGrou
 
                 if (g.mobs.length > 1) {
                   const levelStr = g.mobs.map(m => m.level).join('/');
-                  const totalCount = g.mobs.reduce((sum, mob) => sum + mob.count, 0);
                   return (
                     <tr key={i} ref={isMe ? activeRef : undefined} className={'border-b ' + rowBg}>
                       <td className={'px-4 py-1.5 text-center ' + textColor}>
                         {g.name}
+                        <span className={'ml-1 font-normal text-[11px] lg:text-xs ' + (isMe ? 'text-orange-400' : 'text-gray-400 dark:text-zinc-500')}>{authenticForceLabel(g.name)}</span>
                         {isMe && <span className="ml-1.5 text-xs bg-orange-500 dark:bg-orange-700 text-white px-1.5 py-0.5 rounded-full">나</span>}
                       </td>
                       <td className={'px-4 py-1.5 text-center ' + textColor}>{levelStr}</td>
-                      <td className={'px-4 py-1.5 text-center ' + textColor}>{totalCount}</td>
                       <td className="px-4 py-1.5 text-center">{detailBtn}</td>
                     </tr>
                   );
@@ -156,11 +144,11 @@ export default function HuntingGroundTab({ charLevel, huntingRegion, huntingGrou
                     {j === 0 ? (
                       <td className={'px-4 py-1.5 text-center ' + textColor} rowSpan={g.mobs.length}>
                         {g.name}
+                        <span className={'ml-1 font-normal text-[11px] lg:text-xs ' + (isMe ? 'text-orange-400' : 'text-gray-400 dark:text-zinc-500')}>{authenticForceLabel(g.name)}</span>
                         {isMe && <span className="ml-1.5 text-xs bg-orange-500 dark:bg-orange-700 text-white px-1.5 py-0.5 rounded-full">나</span>}
                       </td>
                     ) : null}
                     <td className={'px-4 py-1.5 text-center ' + textColor}>{mob.level}</td>
-                    <td className={'px-4 py-1.5 text-center ' + textColor}>{mob.count}</td>
                     {j === 0 ? <td className="px-4 py-1.5 text-center" rowSpan={g.mobs.length}>{detailBtn}</td> : null}
                   </tr>
                 ));

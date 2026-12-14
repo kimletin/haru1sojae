@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
-import { displayLabel } from '@/components/ui/ItemName';
+import { epicZoneShortLabel } from '@/data/epicDungeonZones';
 import ExpBonusModal from '@/components/character/ExpBonusModal';
 import { DOPING_DEFAULTS, sumExpDoping, mergeDoping, pickStoredDoping, type ExpBonusAuto } from '@/data/expDoping';
-import { LIMIT_TRAINING_STAGES, LIMIT_TRAINING_MAX_STAGE } from '@/lib/calculator';
+import { LIMIT_TRAINING_STAGES, LIMIT_TRAINING_MAX_STAGE, RUNE_STAGES } from '@/lib/calculator';
 import type { InputValues } from '@/types';
 import { DEFAULT_INPUTS, RESET_KEEP_KEYS } from '@/data/defaults';
 import { EPIC_DUNGEON_ZONES, getEpicDungeonZone } from '@/data/epicDungeonZones';
-import { HUNTING_REGIONS, getDefaultHunting } from '@/data/huntingGrounds';
-import type { HuntingGround, HuntingRegion } from '@/data/huntingGrounds';
+import { HUNTING_REGIONS, getDefaultHunting, regionMinLevel, regionShortLabel } from '@/data/huntingGrounds';
+import type { HuntingGround } from '@/data/huntingGrounds';
 import { MONSTER_PARK_ZONES, getMonsterParkZone } from '@/data/monsterPark';
 import { MASTER_LABEL_MAX } from '@/lib/calculator';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
@@ -39,10 +39,6 @@ const PRICE_KEYS = [
 
 function toTimeStr(sessions: number): string {
   return `${sessions / 2}시간`;
-}
-
-function regionMinLevel(region: HuntingRegion): number {
-  return Math.min(...region.grounds.flatMap(g => g.mobs.map(m => m.level)));
 }
 
 function mobLevelLabel(mobs: { level: number; count: number }[]): string {
@@ -99,7 +95,7 @@ function StepperField({ label, icon, value, onChange, min = 0, max = 99, unit = 
       {icon && <img src={`/icons/${assetSlug(icon)}.png`} alt="" className="w-6 h-6 lg:w-5 lg:h-5 shrink-0 object-contain" />}
       <label className="text-[13px] lg:text-xs whitespace-nowrap flex-1 text-gray-700 dark:text-zinc-300">{label}</label>
       <div className="flex items-center gap-0.5">
-        <span className="text-[13px] lg:text-xs font-semibold text-gray-700 dark:text-zinc-100">{value}{unit}</span>
+        <span className="text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300">{value}{unit}</span>
         <button onClick={() => onChange(Math.min(max, value + 1))} className={stepBtn}>▲</button>
         <button onClick={() => onChange(Math.max(min, value - 1))} className={stepBtn}>▼</button>
       </div>
@@ -109,6 +105,15 @@ function StepperField({ label, icon, value, onChange, min = 0, max = 99, unit = 
 
 const sectionLabel = 'text-xs text-orange-500 dark:text-orange-400 font-bold mb-1';
 
+/** 모달 안 토글 버튼(30일/90일 정펜 · 도핑 선택 · 룬) 공용 사양.
+ *  라벨 길이가 제각각이라('없음' vs '30일 정펜') 최소 너비를 줘야 폭이 들쭉날쭉하지 않다. */
+function toggleBtn(active: boolean): string {
+  return 'min-w-[68px] px-2 h-[24px] text-[12px] lg:text-[11px] font-medium rounded border-2 transition-colors cursor-pointer '
+    + (active
+      ? 'bg-orange-500 border-orange-500 text-white'
+      : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400 hover:border-orange-400');
+}
+
 /** 스크롤 영역 안에서 선택된 버튼을 세로 가운데로 당긴다.
  *  네이티브 scrollIntoView는 모달 자체의 스크롤까지 건드려서 쓰지 않는다. */
 function centerY(btn: HTMLElement | null, box: HTMLElement | null) {
@@ -116,6 +121,29 @@ function centerY(btn: HTMLElement | null, box: HTMLElement | null) {
   const b = btn.getBoundingClientRect();
   const c = box.getBoundingClientRect();
   box.scrollTop = Math.max(0, b.top - c.top + box.scrollTop - box.clientHeight / 2 + btn.clientHeight / 2);
+}
+
+/** 몬스터파크 · 에픽 던전 · 사냥터 지역 3열 그리드의 한 칸 — 아이콘 위, 이름 아래. */
+function ZoneTile({ icon, label, active, locked, onClick }: {
+  icon: string; label: string; active: boolean; locked: boolean; onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={() => { if (!locked) onClick(); }}
+      disabled={locked}
+      className={
+        'h-14 p-0.5 flex flex-col items-center justify-center gap-0.5 rounded border-2 text-[10px] lg:text-[9px] transition-colors ' +
+        (locked
+          ? 'opacity-40 cursor-not-allowed bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400'
+          : active
+            ? 'bg-orange-500 border-orange-500 text-white cursor-pointer'
+            : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400 hover:border-orange-400 cursor-pointer')
+      }
+    >
+      <img src={`/icons/${assetSlug(icon)}.png`} alt="" className="w-8 h-8 shrink-0 object-contain" />
+      <span className="font-medium leading-tight text-center px-0.5">{label}</span>
+    </button>
+  );
 }
 
 function TooltipIcon({ text }: { text: React.ReactNode }) {
@@ -202,22 +230,11 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
   // 컨테이너 내부에서만 스크롤 위치를 계산해 적용 — 네이티브 scrollIntoView는 모달 자체의 스크롤까지 건드려서 사용하지 않음
   const activeGroundRef = useRef<HTMLButtonElement>(null);
   const groundScrollRef = useRef<HTMLDivElement>(null);
-  // 지역·에픽 던전·몬스터파크 그리드는 높이를 잘라 세로로 스크롤시키므로, 뒤쪽 항목을 쓰는
-  // 캐릭터는 열자마자 선택된 버튼이 보이는 범위 밖에 있다 — 사냥터 목록과 같은 방식으로 당긴다
-  const activeRegionRef = useRef<HTMLButtonElement>(null);
-  const regionScrollRef = useRef<HTMLDivElement>(null);
-  const activeEpicRef = useRef<HTMLButtonElement>(null);
-  const epicScrollRef = useRef<HTMLDivElement>(null);
-  const activeParkRef = useRef<HTMLButtonElement>(null);
-  const parkScrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let frame2 = 0;
     const frame1 = requestAnimationFrame(() => {
       frame2 = requestAnimationFrame(() => {
         centerY(activeGroundRef.current, groundScrollRef.current);
-        centerY(activeRegionRef.current, regionScrollRef.current);
-        centerY(activeEpicRef.current, epicScrollRef.current);
-        centerY(activeParkRef.current, parkScrollRef.current);
       });
     });
     return () => { cancelAnimationFrame(frame1); cancelAnimationFrame(frame2); };
@@ -257,10 +274,7 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
                   <button
                     key={days}
                     onClick={() => set('jungpenDays', days)}
-                    className={'px-2 h-[24px] text-[12px] lg:text-[11px] font-medium rounded border-2 transition-colors cursor-pointer ' +
-                      ((d.jungpenDays ?? 30) === days
-                        ? 'bg-orange-500 border-orange-500 text-white'
-                        : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400 hover:border-orange-400')}
+                    className={toggleBtn((d.jungpenDays ?? 30) === days)}
                   >
                     {days}일 정펜
                   </button>
@@ -278,7 +292,7 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
               <img src={`/icons/${assetSlug('소재비')}.png`} alt="" className="w-6 h-6 lg:w-5 lg:h-5 shrink-0 object-contain" />
               <label className="text-[13px] lg:text-xs whitespace-nowrap flex-1 text-gray-700 dark:text-zinc-300">일 평균 재획</label>
               <div className="flex items-center gap-0.5">
-                <span className="text-[13px] lg:text-xs font-semibold text-gray-700 dark:text-zinc-100">{toTimeStr(d.dailySessions)}</span>
+                <span className="text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300">{toTimeStr(d.dailySessions)}</span>
                 <button
                   onClick={() => set('dailySessions', Math.min(48, d.dailySessions + 1))}
                   className="w-6 h-6 lg:w-5 lg:h-5 flex items-center justify-center text-xs lg:text-[10px] text-gray-500 dark:text-zinc-400 hover:text-orange-500 cursor-pointer border border-gray-300 dark:border-zinc-600 rounded hover:border-orange-400"
@@ -298,13 +312,12 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
             <div className="flex items-center gap-2 py-0.5">
               <img src={`/icons/${assetSlug('추가 경험치 50%')}.png`} alt="" className="w-5 h-5 shrink-0 object-contain" />
               <span className="flex-1 min-w-0 text-[13px] lg:text-xs whitespace-nowrap text-gray-700 dark:text-zinc-300">추가 경험치</span>
-              {/* 수치 색은 바로 위 '일 평균 재획'과 같게 — 주황은 강조가 너무 세다 */}
-              <span className="text-[13px] lg:text-xs font-semibold text-gray-700 dark:text-zinc-100">
+              <span className="text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300">
                 {d.expBonus.toLocaleString('ko-KR')}%
               </span>
               <button
                 onClick={() => setShowDoping(true)}
-                className="shrink-0 h-7 px-2 rounded border border-gray-300 dark:border-zinc-600 text-[11px] text-gray-600 dark:text-zinc-300 cursor-pointer hover:border-orange-400 hover:text-orange-500"
+                className={'shrink-0 ' + toggleBtn(false)}
               >도핑 선택</button>
             </div>
           </div>
@@ -321,6 +334,25 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
               <TooltipIcon text={<>부스터를 많이 사용할수록 30일 도핑<br />아이템들의 효율이 상승합니다</>} />
             </div>
             <StepperField label="VIP/HEXA 부스터" icon="VIP 부스터" value={d.booster1day} onChange={v => set('booster1day', v)} />
+
+            {/* 룬 — 부스터를 어떤 룬 상태에서 쓰는지. 부스터 경험치는 받는 경험치 자체라
+                그때 걸려 있는 보너스 전부에 비례한다(getBoosterExpMult).
+                ⚠️ 추가 경험치와 따로 두는 이유는 한계 수련이 룬 배율을 안 받기 때문이다. */}
+            <div className="flex items-center gap-1 mt-2 mb-1">
+              <span className="text-xs text-orange-500 dark:text-orange-400 font-bold">부스터 사용 조건</span>
+              <TooltipIcon text={<>부스터를 어느 조건에서 사용할 것인지 선택하세요<br />한계 수련 배율에는 포함되지 않습니다</>} />
+            </div>
+            <div className="flex items-center justify-end py-0.5 pl-7">
+              <div className="flex gap-1">
+                {RUNE_STAGES.map((r, i) => (
+                  <button
+                    key={r.label}
+                    onClick={() => set('runeStage', i)}
+                    className={toggleBtn(d.runeStage === i)}
+                  >{r.label}</button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="border-t border-gray-100 dark:border-zinc-700 mt-2 pt-2">
@@ -389,98 +421,54 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
               onChange={v => set('limitTrainingStage', v)} min={1} max={LIMIT_TRAINING_MAX_STAGE} unit="단계" />
           </div>
 
+          {/* 2열 끝: 몬스터파크 */}
           <div className="border-t border-gray-100 dark:border-zinc-700 mt-2 pt-2">
             <p className={sectionLabel}>몬스터파크</p>
-            <div ref={parkScrollRef} className="grid grid-cols-3 gap-1 mb-0.5 max-h-[80px] overflow-y-auto pr-0.5">
-              {MONSTER_PARK_ZONES.map(({ zone, minLevel }) => {
-                const accessible = d.charLevel >= minLevel;
-                const active = d.monsterParkZone === zone;
-                return (
-                  <button
-                    key={zone}
-                    ref={active ? activeParkRef : undefined}
-                    onClick={() => accessible && set('monsterParkZone', zone)}
-                    disabled={!accessible}
-                    className={
-                      'h-14 p-0.5 flex flex-col items-center justify-center gap-0.5 rounded border-2 text-[10px] lg:text-[9px] transition-colors ' +
-                      (!accessible
-                        ? 'opacity-40 cursor-not-allowed bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400'
-                        : active
-                          ? 'bg-orange-500 border-orange-500 text-white cursor-pointer'
-                          : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400 hover:border-orange-400 cursor-pointer')
-                    }
-                  >
-                    <img src={`/icons/${assetSlug(zone)}.png`} alt="" className="w-8 h-8 shrink-0 object-contain" />
-                    <span className="font-medium leading-tight text-center px-0.5">{zone}</span>
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-4 gap-1.5 mb-0.5">
+              {MONSTER_PARK_ZONES.map(({ zone, minLevel }) => (
+                <ZoneTile
+                  key={zone}
+                  icon={zone}
+                  label={zone}
+                  active={d.monsterParkZone === zone}
+                  locked={d.charLevel < minLevel}
+                  onClick={() => set('monsterParkZone', zone)}
+                />
+              ))}
             </div>
           </div>
-
         </div>
 
         {/* 3열: 장소 선택 — 에픽 던전 + 사냥터
             (데스크톱은 1열 기준 높이 맞춤, 사냥터 목록만 남는 높이를 먹으며 스크롤 / 모바일은 자연 높이) */}
         <div className="relative min-w-0 pt-2 border-t border-gray-100 dark:border-zinc-700 lg:pt-0 lg:border-t-0 lg:border-l">
           <div className="flex flex-col lg:absolute lg:inset-0 lg:pl-4">
-            <div>
-              <p className={sectionLabel}>에픽 던전</p>
-              <div ref={epicScrollRef} className="grid grid-cols-3 gap-1 mb-0.5 max-h-[80px] overflow-y-auto pr-0.5">
-                {EPIC_DUNGEON_ZONES.map(({ zone: val, minLevel: minLv }) => {
-                  // val은 계산 키(data/epicDungeonZones.ts)라 그대로 두고 화면 표기만 바꾼다
-                  const label = displayLabel(val);
-                  const accessible = d.charLevel >= minLv;
-                  return (
-                    <button
-                      key={val}
-                      ref={d.epicDungeonZone === val ? activeEpicRef : undefined}
-                      onClick={() => accessible && set('epicDungeonZone', val)}
-                      disabled={!accessible}
-                      className={
-                        'h-14 p-0.5 flex flex-col items-center justify-center gap-0.5 rounded border-2 text-[10px] lg:text-[9px] transition-colors ' +
-                        (!accessible
-                          ? 'opacity-40 cursor-not-allowed bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400'
-                          : d.epicDungeonZone === val
-                            ? 'bg-orange-500 border-orange-500 text-white cursor-pointer'
-                            : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400 hover:border-orange-400 cursor-pointer')
-                      }
-                    >
-                      <img src={`/icons/${assetSlug(val)}.png`} alt="" className="w-8 h-8 shrink-0 object-contain" />
-                      <span className="font-medium leading-tight text-center px-0.5">{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <p className={sectionLabel}>에픽 던전</p>
+            <div className="grid grid-cols-4 gap-1.5 mb-0.5">
+              {EPIC_DUNGEON_ZONES.map(({ zone: val, minLevel: minLv }) => (
+                // val은 계산 키(data/epicDungeonZones.ts)라 그대로 두고 화면 표기만 바꾼다
+                <ZoneTile
+                  key={val}
+                  icon={val}
+                  label={epicZoneShortLabel(val)}
+                  active={d.epicDungeonZone === val}
+                  locked={d.charLevel < minLv}
+                  onClick={() => set('epicDungeonZone', val)}
+                />
+              ))}
             </div>
-
             <p className={sectionLabel + ' border-t border-gray-100 dark:border-zinc-700 mt-2 pt-2'}>사냥터</p>
-            {/* 자리를 아끼려고 1행 + 다음 행 일부만 보이게 잘랐다 — 나머지는 세로 스크롤(선택된 지역은 위 effect가 당긴다).
-                버튼이 h-14(56px)라 80px면 다음 행이 18px쯤 걸쳐 스크롤이 있다는 게 보인다 */}
-            <div ref={regionScrollRef} className="grid grid-cols-3 gap-1.5 mb-2 max-h-[80px] overflow-y-auto pr-0.5">
-              {HUNTING_REGIONS.map(r => {
-                const locked = d.charLevel < regionMinLevel(r);
-                const active = r.name === d.huntingRegion;
-                return (
-                  <button
-                    key={r.name}
-                    ref={active ? activeRegionRef : undefined}
-                    disabled={locked}
-                    onClick={() => { if (!locked && r.grounds.length > 0) selectGround(r.name, r.grounds[0]); }}
-                    className={
-                      'w-full h-14 p-0.5 flex flex-col items-center justify-center gap-0.5 rounded border-2 transition-colors ' +
-                      (locked
-                        ? 'opacity-40 cursor-not-allowed bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-400'
-                        : active
-                          ? 'bg-orange-500 border-orange-500 text-white cursor-pointer'
-                          : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-300 hover:border-orange-400 cursor-pointer')
-                    }
-                  >
-                    <img src={`/icons/${assetSlug(r.name)}.png`} alt="" className="w-8 h-8 shrink-0 object-contain" />
-                    <span className="text-[10px] lg:text-[9px] font-medium leading-tight text-center px-0.5">{r.name}</span>
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-4 gap-1.5 mb-2">
+              {HUNTING_REGIONS.map(r => (
+                <ZoneTile
+                  key={r.name}
+                  icon={r.name}
+                  label={regionShortLabel(r.name)}
+                  active={r.name === d.huntingRegion}
+                  locked={d.charLevel < regionMinLevel(r)}
+                  onClick={() => { if (r.grounds.length > 0) selectGround(r.name, r.grounds[0]); }}
+                />
+              ))}
             </div>
             <div ref={groundScrollRef} className="border border-gray-200 dark:border-zinc-700 rounded max-h-[240px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-y-auto">
               {currentRegion.grounds.map(g => {
@@ -502,6 +490,13 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
                   </button>
                 );
               })}
+            </div>
+            {/* 사냥터 버닝 — 사냥터 바로 아래. 단계가 바뀔 수 있어 수치를 직접 적게 둔다.
+                ⚠️ 추가 경험치와 다른 칸이다 — 버닝은 부스터 경험치에만 더해지고
+                   한계 수련 배율에는 안 들어간다(getBoosterBonusPct 참고). */}
+            <div className="border-t border-gray-100 dark:border-zinc-700 mt-2 pt-1">
+              <NumField label="사냥터 버닝" icon="사냥터 버닝" unit="%" max={9999} width="w-[80px]"
+                value={d.burningPct} onChange={v => set('burningPct', v)} />
             </div>
           </div>
         </div>

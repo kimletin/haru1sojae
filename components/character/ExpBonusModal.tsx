@@ -60,23 +60,32 @@ function Tile({ item, value, blocked, onChange }: { item: DopingItem; value: num
           className="w-3.5 h-3.5 accent-orange-500 cursor-pointer disabled:cursor-not-allowed"
         />
       ) : (
-        /* 단위는 정보 수정 창의 NumField와 같은 방식 — 칸 안 오른쪽에 겹쳐 두고 글자는 pr로 비켜 준다.
+        /* 단위는 입력칸 바깥 오른쪽에 둔다 — 칸 안에 겹쳐 두면 숫자가 길어질 때 글자와 닿는다.
            레벨 항목(메르 링크·제로 유니온)은 %가 아니라 레벨을 적는 자리라 Lv로 둔다. */
-        <div className="relative w-full">
-          <input
-            type="number"
-            value={blocked ? '' : value || ''}
-            min={0}
-            disabled={blocked}
-            onChange={e => onChange(Math.max(0, Number(e.target.value) || 0))}
-            // 칸 전체에 select-none을 걸어 뒀으니 입력칸에서만 되돌린다 — 안 그러면 글자 선택이 안 된다.
-            // text-center! — globals.css의 `input[type=number] { text-align: right }`가 레이어 밖
-            // 요소 선택자라 유틸리티 클래스를 이긴다. ! 가 없으면 오른쪽으로 붙는다.
-            className="w-full h-5 text-[11px] text-center! pr-3.5 rounded border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-gray-700 dark:text-zinc-100 select-text cursor-text"
-          />
-          <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[9px] text-gray-400 dark:text-zinc-500 pointer-events-none">
-            {item.input === 'level' ? 'Lv' : '%'}
-          </span>
+        <div className="relative w-full h-5">
+          {/* 터치 기기 확대 방지 — iOS는 font-size가 16px 미만인 칸을 누르면 화면을 확대한다.
+              그래서 안쪽을 1/0.6875배로 키워 16px로 적고, 상자째 0.6875로 줄여 11px처럼 보이게 한다.
+              ⚠️ 입력칸만 줄이면 안 된다 — 전에 그렇게 했다가 %가 따로 놀아 위로 떴다.
+                 %까지 같은 상자에 넣고 통째로 줄여야 둘이 못 어긋난다.
+              ⚠️ 상자 안 px 값은 전부 0.6875가 곱해져 보인다 — 원래 크기로 보이려면 나눠 적어야 한다
+                 (1px→1.4545 · 2px→2.909 · 4px→5.8182 · 9px→13.0909).
+              폭이 아니라 pointer-coarse로 가른다 — 확대는 창 크기가 아니라 터치에서 일어난다. */}
+          <div className="absolute left-0 top-0 w-full h-full origin-top-left flex items-center gap-0.5 pointer-coarse:w-[calc(100%/0.6875)] pointer-coarse:h-[calc(100%/0.6875)] pointer-coarse:scale-[0.6875] pointer-coarse:gap-[2.909px]">
+            <input
+              type="number"
+              value={blocked ? '' : value || ''}
+              min={0}
+              disabled={blocked}
+              onChange={e => onChange(Math.max(0, Number(e.target.value) || 0))}
+              // 칸 전체에 select-none을 걸어 뒀으니 입력칸에서만 되돌린다 — 안 그러면 글자 선택이 안 된다.
+              // text-center! — globals.css의 `input[type=number] { text-align: right }`가 레이어 밖
+              // 요소 선택자라 유틸리티 클래스를 이긴다. ! 가 없으면 오른쪽으로 붙는다.
+              className="flex-1 min-w-0 h-full text-[11px] text-center! rounded border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-gray-700 dark:text-zinc-100 select-text cursor-text pointer-coarse:text-[16px] pointer-coarse:rounded-[5.8182px] pointer-coarse:border-[1.4545px]"
+            />
+            <span className="shrink-0 text-[9px] text-gray-400 dark:text-zinc-500 pointer-events-none pointer-coarse:text-[13.0909px]">
+              {item.input === 'level' ? 'Lv' : '%'}
+            </span>
+          </div>
         </div>
       )}
     </div>

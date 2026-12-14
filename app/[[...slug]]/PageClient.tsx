@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
 import type { InputValues, MobGroup } from '@/types';
-import { calcAllItems } from '@/lib/calculator';
+import { calcAllItems, getBoosterBonusPct } from '@/lib/calculator';
 import CharacterInfoModal from '@/components/character/CharacterInfoModal';
 import CharacterDetailModal from '@/components/character/CharacterDetailModal';
 import RankingPanel from '@/components/table/RankingPanel';
@@ -12,6 +12,7 @@ import EfficiencyTab from '@/components/table/EfficiencyTab';
 import ExpInfoTab from '@/components/exp/ExpInfoTab';
 import ExpContentsTab, { CONTENT_KEYS } from '@/components/expContents/ExpContentsTab';
 import HuntingGroundTab from '@/components/hunt/HuntingGroundTab';
+import PendingNotice from '@/components/table/PendingNotice';
 import InfoCenterTab from '@/components/info/InfoCenterTab';
 import HomeCardSection from '@/components/home/HomeCardSection';
 import NoticeBanner from '@/components/home/NoticeBanner';
@@ -1064,6 +1065,14 @@ export default function Home() {
             )}
           </div>
           )}
+          {/* 실측 전이라 가정으로 들어간 값이 있으면 알린다 (data/pendingValues.ts).
+              탭 본문 위에 전체 폭으로 둬서 어느 탭에서든 같은 자리에 보인다.
+              ⚠️ 탭 안에 넣으면 그 탭만 아래로 밀려 좌측 메뉴와 표가 어긋난다. */}
+          {activeTab !== '정보 센터' && (
+            <div className="mb-1.5">
+              <PendingNotice />
+            </div>
+          )}
           {activeTab === '경험치 효율표' ? (
             numSlots === 0 ? (
             /* 캐릭터가 없을 때: 빈 화면 대신 예시 입력값으로 계산한 표를 그대로 보여준다.
@@ -1137,6 +1146,7 @@ export default function Home() {
                     monsterParkZone={inputs.monsterParkZone}
                     epicDungeonBonus={charMetas[activePreset]?.epicDungeonBonus ?? 0}
                     treasureBonus={charMetas[activePreset]?.treasureBonus ?? 0}
+                    boosterBonus={getBoosterBonusPct(inputs)}
                     todayExpRate={todayExpRate}
                     slotKey={activePreset}
                     hasCharacter={numSlots > 0}
