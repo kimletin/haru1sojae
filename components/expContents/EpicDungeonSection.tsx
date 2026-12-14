@@ -40,6 +40,7 @@ export default function EpicDungeonSection({ charLevel, epicDungeonBonus, hasCha
     setSelectedDungeon(getEpicDungeonZone(charLevel));
   }, [charLevel]);
   const dungeon = DUNGEONS.find(d => d.name === selectedDungeon) ?? DUNGEONS[0];
+  // 존의 최소 레벨부터 만렙 직전까지 — 수치가 아직 없는 레벨은 DungeonTable이 '-'로 그린다
   const epicLevels = LEVELS.filter(lv => lv >= dungeon.minLv);
 
   return (

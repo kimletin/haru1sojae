@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Num from '@/components/ui/Num';
 import SimNumInput from '@/components/expContents/SimNumInput';
-import { pctNoSign } from '@/components/expContents/shared';
+import { pctNoSign, NO_DATA } from '@/components/expContents/shared';
 import { useRowsViewport } from '@/components/expContents/useRowsViewport';
 
 // ─── DungeonTable ─────────────────────────────────────────────────────────────
@@ -66,15 +66,13 @@ export function DungeonTable({ title, levels, data, charLevel, headerColor, titl
             <tbody>
               {levels.map(lv => {
                 const d = data[lv];
-                if (!d) return null;
                 const isMe = hasCharacter && lv === charLevel;
                 const baseColor = isMe ? textColor : 'text-gray-700 dark:text-zinc-300';
                 const subColor  = isMe ? textColor : 'text-gray-400 dark:text-zinc-500';
 
-                const bonusAmt = Math.round(d.stage0 * bonusPct / 100);
-                const s0 = d.stage0 + bonusAmt;
-                const s1 = d.stage1 + bonusAmt;
-                const s2 = d.stage2 + bonusAmt;
+                // 수치 미확보 레벨은 세 칸을 '-'로 그린다 (행을 빼면 만렙이 오른 걸 표에서 알 수 없다)
+                const bonusAmt = d ? Math.round(d.stage0 * bonusPct / 100) : 0;
+                const stages = d ? [d.stage0 + bonusAmt, d.stage1 + bonusAmt, d.stage2 + bonusAmt] : null;
 
                 return (
                   <tr
@@ -86,18 +84,21 @@ export function DungeonTable({ title, levels, data, charLevel, headerColor, titl
                       {lv}
                       {isMe && <span className={'ml-1.5 text-xs text-white px-1.5 py-0.5 rounded-full ' + badgeColor}>나</span>}
                     </td>
-                    <td className={'px-4 py-1.5 text-center ' + baseColor}>
-                      <Num n={s0} />
-                      <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(s0, lv)})</span>
-                    </td>
-                    <td className={'px-4 py-1.5 text-center ' + baseColor}>
-                      <Num n={s1} />
-                      <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(s1, lv)})</span>
-                    </td>
-                    <td className={'px-4 py-1.5 text-center ' + baseColor}>
-                      <Num n={s2} />
-                      <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(s2, lv)})</span>
-                    </td>
+                    {[0, 1, 2].map(i => (
+                      <td key={i} className={'px-4 py-1.5 text-center ' + baseColor}>
+                        {stages == null ? (
+                          <span className="text-gray-300 dark:text-zinc-600">{NO_DATA}</span>
+                        ) : (
+                          <>
+                            <Num n={stages[i]} />
+                            {/* 그 레벨 경험치통을 아직 모르면 ''가 와서 (+) 빈 괄호가 된다 */}
+                            {pctNoSign(stages[i], lv) && (
+                              <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(stages[i], lv)})</span>
+                            )}
+                          </>
+                        )}
+                      </td>
+                    ))}
                   </tr>
                 );
               })}

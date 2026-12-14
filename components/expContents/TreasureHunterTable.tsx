@@ -8,7 +8,12 @@ import { pctNoSign, canShowPct } from '@/components/expContents/shared';
 import { useRowsViewport } from '@/components/expContents/useRowsViewport';
 import { MONSTER_EXP } from '@/data/monsterExp';
 import { TREASURE_MULTIPLIERS, type TreasureBox } from '@/data/treasureHunter';
-import { LEVELS as TREASURE_LEVELS } from '@/data/levelExp';
+import { LEVELS } from '@/data/levelExp';
+
+// 행은 몹이 있는 레벨까지만 — 첫 열이 캐릭터가 아니라 '몬스터 레벨'이라,
+// 만렙이 올라도 그만큼 행이 늘어나지 않는다. 없는 몬스터를 '-'로 두면
+// 그런 몹이 있는 것처럼 보여서 아예 뺀다. (MONSTER_EXP를 채우면 행이 따라온다)
+const TREASURE_LEVELS = LEVELS.filter(lv => MONSTER_EXP[lv] != null);
 
 // ─── TreasureHunterTable ──────────────────────────────────────────────────────
 
@@ -55,10 +60,9 @@ export function TreasureHunterTable({ charLevel, monsterLevel, treasureBonus = 0
   // 곱으로 두면 보약이 썬데이 배수까지 함께 불려 과대평가된다
   const sundayBonus = sunday ? 2 : 0;
 
-  const calc = (lv: number, baseMult: number) => {
-    const base = (MONSTER_EXP[lv] ?? 0) * baseMult;
-    return Math.round(base * (1 + bonusPct / 100 + sundayBonus));
-  };
+  // TREASURE_LEVELS가 몹 있는 레벨만 담고 있어 여긴 빈 칸이 안 생긴다
+  const calc = (lv: number, baseMult: number) =>
+    Math.round(MONSTER_EXP[lv] * baseMult * (1 + bonusPct / 100 + sundayBonus));
 
   return (
     <div className="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col">
@@ -102,22 +106,12 @@ export function TreasureHunterTable({ charLevel, monsterLevel, treasureBonus = 0
                   </td>
                   {/* %는 선택한 캐릭터의 경험치통 기준 — 행 레벨은 경험치량만 정한다.
                       기준이 없는 경우(캐릭터 미추가·만렙)는 canShowPct가 걸러 숨긴다 */}
-                  <td className={'px-2 py-1.5 text-center ' + baseColor}>
-                    <Num n={rare} />
-                    {showPct && <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(rare, charLevel)})</span>}
-                  </td>
-                  <td className={'px-2 py-1.5 text-center ' + baseColor}>
-                    <Num n={epic} />
-                    {showPct && <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(epic, charLevel)})</span>}
-                  </td>
-                  <td className={'px-2 py-1.5 text-center ' + baseColor}>
-                    <Num n={unique} />
-                    {showPct && <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(unique, charLevel)})</span>}
-                  </td>
-                  <td className={'px-2 py-1.5 text-center ' + baseColor}>
-                    <Num n={legendary} />
-                    {showPct && <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(legendary, charLevel)})</span>}
-                  </td>
+                  {[rare, epic, unique, legendary].map((v, i) => (
+                    <td key={i} className={'px-2 py-1.5 text-center ' + baseColor}>
+                      <Num n={v} />
+                      {showPct && <span className={'text-xs ml-1 ' + subColor}>(+{pctNoSign(v, charLevel)})</span>}
+                    </td>
+                  ))}
                 </tr>
               );
             })}

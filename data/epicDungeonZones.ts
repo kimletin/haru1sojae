@@ -25,6 +25,16 @@ export const EPIC_DUNGEON_ZONES: EpicDungeonZoneInfo[] = [
   { zone: '아우룸 레기스', minLevel: 290, multiplier: 3 },
 ];
 
+/** 좁은 칸에서 쓰는 짧은 이름 — 적힌 존만 줄이고 나머지는 원래 이름 그대로.
+ *  입력 정보 카드처럼 한 줄에 라벨과 값이 같이 들어가는 자리에서 쓴다. */
+const SHORT_LABEL: Partial<Record<EpicDungeonZone, string>> = {
+  '앵글러컴퍼니': '앵글러',
+  '아우룸 레기스': '아우룸',
+};
+export function epicZoneShortLabel(zone: EpicDungeonZone): string {
+  return SHORT_LABEL[zone] ?? zone;
+}
+
 /** 입장 가능한 가장 높은 존 (레벨이 모자라면 첫 존) */
 export function getEpicDungeonZone(level: number): EpicDungeonZone {
   let zone = EPIC_DUNGEON_ZONES[0].zone;

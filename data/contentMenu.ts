@@ -24,6 +24,10 @@ export const MENU_ITEMS: MenuItem[] = [
   { key: 'monsterpark', label: '몬스터파크', icon: '몬스터파크' },
   { key: 'treasurehunter', label: '트레져 헌터', icon: '트레져 헌터' },
   { key: 'divemap',    label: '잠수맵', icon: 'MVP 리조트' },
+  // 부스터류(사냥터 몹 배수형) — 상시 메뉴. 이벤트 아이템은 상단 탭에 EVENT 휘장을 달고 들어간다
+  // (2026-12-17 추가분: 혹한의 폭실리언 결정 ~2/17 · 골드리치의 저금통 ~1/20 —
+  //  기간이 끝나면 data/boosterItems.ts에서 그 상수와 ExpContentsTab의 BOOSTER_TABS 항목만 지우면 된다)
+  { key: 'booster',    label: '부스터', icon: 'VIP 부스터' },
   { key: 'expcoupon',   label: 'EXP 교환권', icon: '상급 EXP 교환권' },
   { key: 'farm',        label: '농장 입장권', icon: '메카베리 농장' },
 ];

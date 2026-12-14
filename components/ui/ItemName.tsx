@@ -27,6 +27,7 @@ const ICON_MAP: Record<string, string> = {
   '경험치 부스트링': '경험치 부스트링',
   '정령의 펜던트': '정령의 펜던트',
   '마스터라벨 성장 플러스': '마스터라벨 성장 플러스',
+  '한계 수련': '한계 수련',
 };
 
 const EPIC_ZONES = ['하이마운틴', '앵글러컴퍼니', '악몽선경', '아우룸 레기스'];
@@ -58,7 +59,10 @@ function iconFor(name: string): string | null {
   if (ICON_MAP[base]) return ICON_MAP[base];
   // 정펜(메소)은 이름에 기간이 붙어(정령의 펜던트(90일)) 정확히 일치하지 않는다
   if (base.startsWith('정령의 펜던트')) return ICON_MAP['정령의 펜던트'];
-  // 효율표·가성비 순위(이벤트 BM)는 이벤트용 아이콘, cont 탭 잠수맵은 원래 'VIP사우나' 아이콘을 쓴다
+  // 한계 수련은 뒤에 단계가 붙는다(한계 수련 7단계)
+  if (base.startsWith('한계 수련')) return ICON_MAP['한계 수련'];
+  // 효율표·가성비 순위의 'VIP 사우나' 행은 이벤트용 아이콘을 쓴다
+  // (cont 탭 잠수맵은 사우나·리조트가 합쳐지며 'MVP 리조트' 아이콘으로 통일됐다)
   if (name.startsWith('VIP 사우나')) return 'VIP 사우나 이벤트';
   for (const zone of EPIC_ZONES) if (name.startsWith(zone)) return zone;
   return null;

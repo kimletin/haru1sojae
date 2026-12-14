@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useEffect } from 'react';
 import Num from '@/components/ui/Num';
-import { pctNoSign, type ExpTableProps } from '@/components/expContents/shared';
+import { pctNoSign, NO_DATA, type ExpTableProps } from '@/components/expContents/shared';
 import { useRowsViewport } from '@/components/expContents/useRowsViewport';
 
 // ─── SingleTable (단일 컬럼, 최대 20행까지 표시하고 나머지는 내부 스크롤) ──────
@@ -39,6 +39,8 @@ export function SingleTable({ title, headerColor, titleColor, rows, levelLabel, 
           </thead>
           <tbody>
             {rows.map(row => {
+              // 경험치는 있는데 그 레벨 경험치통을 아직 모르면 pctNoSign이 ''를 준다 — (+) 빈 괄호 방지
+              const pct = row.value == null ? '' : pctNoSign(row.value, pctLevel ?? row.level);
               const meBg = row.isMe ? row.rowBg + ' font-bold ' : '';
               const txt = row.isMe ? row.textColor : 'text-gray-700 dark:text-zinc-300';
               const sub = row.isMe ? row.textColor : 'text-gray-400 dark:text-zinc-500';
@@ -49,8 +51,14 @@ export function SingleTable({ title, headerColor, titleColor, rows, levelLabel, 
                     {row.isMe && <span className={'ml-1.5 text-xs text-white px-1.5 py-0.5 rounded-full ' + row.badgeColor}>나</span>}
                   </td>
                   <td className={meBg + 'px-3 py-1.5 text-center ' + txt}>
-                    <Num n={row.value} />
-                    {showPct && <span className={'text-xs ml-1 ' + sub}>(+{pctNoSign(row.value, pctLevel ?? row.level)})</span>}
+                    {row.value == null ? (
+                      <span className="text-gray-300 dark:text-zinc-600">{NO_DATA}</span>
+                    ) : (
+                      <>
+                        <Num n={row.value} />
+                        {showPct && pct && <span className={'text-xs ml-1 ' + sub}>(+{pct})</span>}
+                      </>
+                    )}
                   </td>
                 </tr>
               );

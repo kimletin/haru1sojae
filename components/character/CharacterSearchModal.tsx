@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import type { InputValues } from '@/types';
 import CharacterInfoStep from '@/components/character/CharacterInfoStep';
+import { expBonusAuto, type ExpBonusAuto } from '@/data/expDoping';
 import { lockScroll, unlockScroll } from '@/lib/scrollLock';
 import { MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
 
@@ -39,6 +40,8 @@ export default function CharacterSearchModal({ onConfirm, onClose, getInitialInp
   const [selectedInfo, setSelectedInfo] = useState<CharacterInfo | null>(null);
   // 추가 시점에 실제 착용 개수를 미리 조회한다 — 없으면 사용자가 감으로 눌러 수동값이 고정돼 버린다
   const [apiMasterLabel, setApiMasterLabel] = useState<number | null>(null);
+  // 추가 시점에 추가 경험치도 같이 읽어 둔다 — 추가하자마자 효율표 숫자가 맞게 나오도록
+  const [apiExpBonus, setApiExpBonus] = useState<ExpBonusAuto>({});
 
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -100,13 +103,35 @@ export default function CharacterSearchModal({ onConfirm, onClose, getInitialInp
   const handleNextFromSearch = async () => {
     if (!result) return;
     setApiMasterLabel(null);
+    setApiExpBonus({});
     if (result.ocid) {
       setLoading(true);
-      try {
-        const res = await fetch(`/api/character/cashitem?ocid=${encodeURIComponent(result.ocid)}`);
-        const data = await res.json();
-        if (typeof data?.masterLabelCount === 'number') setApiMasterLabel(data.masterLabelCount);
-      } catch {}
+      const ocid = encodeURIComponent(result.ocid);
+      // 셋을 한 번에 — 마스터라벨과 혈반·부스트링은 같은 응답(cashitem)에서 같이 나온다
+      const [cash, skill, exp] = await Promise.all([
+        fetch(`/api/character/cashitem?ocid=${ocid}`).then(r => r.json()).catch(() => null),
+        fetch(`/api/character/skill?ocid=${ocid}`).then(r => r.json()).catch(() => null),
+        fetch(`/api/character/expbonus?ocid=${ocid}`).then(r => r.json()).catch(() => null),
+      ]);
+      if (typeof cash?.masterLabelCount === 'number') setApiMasterLabel(cash.masterLabelCount);
+      setApiExpBonus(expBonusAuto({
+        world: result.world,
+        charClass: result.class,
+        huntExpBonus: skill?.huntExpBonus,
+        linkExpBonus: skill?.linkExpBonus,
+        holySymbolBonus: skill?.holySymbolBonus,
+        solJanusBonus: skill?.solJanusBonus,
+        unionRaiderExpBonus: exp?.raiderExpBonus,
+        unionPlaceExpBonus: exp?.placementExpBonus,
+        unionArtifactExpBonus: exp?.artifactExpBonus,
+        hyperStatExpBonus: exp?.hyperStatExpBonus,
+        grandAuthenticExpBonus: exp?.grandAuthenticExpBonus,
+        authenticExpBonus: exp?.authenticExpBonus,
+        titleExpBonus: exp?.titleExpBonus,
+        pendantExpBonus: exp?.pendantExpBonus,
+        bloodRingExpBonus: cash?.bloodRingExpBonus,
+        boostRingExpBonus: cash?.boostRingExpBonus,
+      }));
       setLoading(false);
     }
     setSelectedInfo(result);
@@ -147,6 +172,7 @@ export default function CharacterSearchModal({ onConfirm, onClose, getInitialInp
           <CharacterInfoStep
             charName={selectedInfo.name}
             initialInputs={{ ...getInitialInputs(selectedInfo.level), masterLabelCount: apiMasterLabel ?? 0 }}
+            expBonusAuto={apiExpBonus}
             onBack={() => setStep('select')}
             loadSources={loadSources}
             apiMasterLabelCount={apiMasterLabel}

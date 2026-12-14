@@ -19,10 +19,13 @@ export interface InputValues {
   boosterMonsterLevel: number;  // 부스터 몹 경험치 기준 레벨
   booster30min: number;         // 황금태엽/VIP/헥사 부스터 (30분 내)
   booster1day: number;          // 황금태엽/VIP/헥사 부스터 (1일 평균)
-  /** 추가 경험치 획득량 (%) — 부스터류 BM 아이템(모멘텀 패스 구성품 · 수상한 돋보기)의 효율 계산에 쓰던 값.
-   *  해당 상품들이 2026-11-18 판매 종료되면서 지금은 어떤 계산에도 쓰이지 않아 입력칸을 비활성화해 뒀다.
-   *  부스터류 상품이 다시 나오면 getExpBonusMult()를 되살려 연결한다(커밋 이력 참고). */
+  /** 추가 경험치 획득량 (%). 한계 수련 배율이 '기본 + 아이템·버프 증가분'에 곱해져서 다시 쓰인다.
+   *  부스터류 BM 아이템(모멘텀 패스 · 수상한 돋보기)이 2026-11-18 판매 종료돼 한동안 쓰는 데가
+   *  없었다 — 그 상품이 다시 나오면 getVipBoosterExp에도 getExpBonusMult를 걸면 된다. */
   expBonus: number;
+  /** 추가 경험치 획득량을 어떻게 만들었는지 (data/expDoping.ts의 key → 체크는 0/1, 나머지는 적은 숫자).
+   *  expBonus는 이 선택의 합계지만, 모달을 안 쓰고 직접 적을 수도 있어 둘을 따로 들고 있는다. */
+  expDoping: Record<string, number>;
   masterLabelCount: number;     // 마스터라벨 부위 수 (0~5, 성장 플러스 배율 결정). 추가 시 실착값으로 채우고 이후엔 사용자가 직접 관리
   masterLabelCost: number;      // 성장 플러스 가격에 함께 얹을 마스터라벨 값 (메소, 선택 입력). 0이면 성장 플러스 값만 계산
   price50: number;              // 추가경험치 50% 가격
@@ -38,6 +41,12 @@ export interface InputValues {
   jungpenDays: 30 | 90;         // 정펜 기간 선택. 90일이면 가격을 1/3로 환산해 30일 기준으로 맞춘다
   epicDungeonZone: EpicDungeonZone;
   monsterParkZone: string;      // 선택된 몬스터파크 지역
+  /** 한계 수련 단계 (1~7). 단계가 높을수록 최종 데미지가 깎이는 대신 사냥 경험치 배율이 오른다.
+   *  최종 데미지 감소는 '같은 마릿수를 잡는 데 걸리는 시간'만 늘리고 경험치 총량은 그대로라
+   *  시간 축이 없는 이 계산기에는 들어가지 않는다 — 표에서는 늘 7단계가 제일 좋게 나온다. */
+  limitTrainingStage: number;
+  runeStage: number;           // 룬 (0=없음 / 1=일반 / 2=축복) — 부스터 경험치에만 더해진다
+  burningPct: number;          // 버닝 필드 추가 경험치 % — 룬과 같은 칸에 더해진다
   boosterRate: number;          // 보약
 }
 
@@ -55,6 +64,35 @@ export interface CharMeta {
   epicDungeonBonuses: { name: string; pct: number; icon: string | null }[] | null;
   treasureBonus: number | null;
   treasureBonuses: { name: string; pct: number; icon: string | null }[] | null;
+  /** 보약의 '획득 경험치 n% 증가' 합계 — 추가 경험치 모달의 '보약' 칸을 자동으로 채운다 */
+  huntExpBonus: number | null;
+  huntExpBonuses: { name: string; pct: number; icon: string | null }[] | null;
+  /** 유니온 공격대원 효과의 '경험치 획득량 n% 증가' — 모달의 '제로 유니온' 칸 */
+  unionRaiderExpBonus: number | null;
+  /** 유니온 배치 효과 프리셋 중 '획득 경험치 n% 증가'가 가장 큰 값 — 모달의 '유니온 배치 효과' 칸 */
+  unionPlaceExpBonus: number | null;
+  /** 유니온 아티팩트의 '추가 경험치 획득 n% 증가' — 모달의 '유니온 아티팩트' 칸 */
+  unionArtifactExpBonus: number | null;
+  /** 하이퍼스탯 '획득 경험치' 프리셋 중 최대 — 모달의 '하이퍼스탯' 칸 */
+  hyperStatExpBonus: number | null;
+  /** 링크 스킬 '엘프의 축복'의 경험치 획득량 % — 모달의 '메르 링크' 칸 */
+  linkExpBonus: number | null;
+  /** 홀리 심볼 계열의 경험치 획득량 % — 모달의 '홀리 심볼' 칸 */
+  holySymbolBonus: number | null;
+  /** 솔 야누스의 경험치 획득량 % — 모달의 '솔 야누스' 칸 */
+  solJanusBonus: number | null;
+  /** 그랜드 어센틱 심볼 symbol_exp_rate 합계 — 모달의 '그랜드 어센틱 심볼' 칸 */
+  grandAuthenticExpBonus: number | null;
+  /** 성장 레벨 11 이상 어센틱 심볼 개당 10% 합계 — 모달의 '어센틱 심볼' 칸 */
+  authenticExpBonus: number | null;
+  /** 칭호 프리셋 중 '추가 경험치 +n%' 최대 — 모달의 '칭호' 칸 */
+  titleExpBonus: number | null;
+  /** 정령의 펜던트 'n%의 추가 경험치' — 모달의 '정펜' 칸 (일반 30 / MVP 블랙 60) */
+  pendantExpBonus: number | null;
+  /** 혈맹의 반지 본인 착용분 % — 모달의 '혈반' 칸 (일반 10 / MVP 블랙 20) */
+  bloodRingExpBonus: number | null;
+  /** EXP 부스트 링 % — 모달의 '부스트링' 칸 (일반 15 / MVP 블랙 30) */
+  boostRingExpBonus: number | null;
   skillUpdatedAt: number | null;
   manualExpRate: number | null;
   masterLabelCount: number | null;  // API가 조회한 실제 착용 개수 (입력값과 별개, 표시용)

@@ -33,3 +33,17 @@ export const PENALTY_SEGMENTS: PenaltySegment[] = [
 export function getExpPenalty(diff: number): number {
   return PENALTY_SEGMENTS.find(s => s.test(diff))?.penalty(diff) ?? 0;
 }
+
+/** 패널티 계산에 쓰이는 캐릭터 레벨의 상한.
+ *
+ *  이 레벨을 넘어가면 패널티가 더 세지지 않고 이 레벨 기준으로 고정된다.
+ *  (2026-12-17 만렙 확장 기준 304 — 305레벨부터는 304레벨의 패널티를 그대로 받는다)
+ *  다음 패치에서 기준이 바뀌면 이 숫자만 고치면 된다. */
+export const PENALTY_CAP_LEVEL = 304;
+
+/** 캐릭터·몬스터 레벨로 경험치 배율을 구한다. 상한을 넘는 캐릭터 레벨은 깎아서 본다.
+ *  레벨 차이를 직접 다루는 곳이 없도록 이 함수를 쓴다 — 상한 적용을 빠뜨리면
+ *  만렙 캐릭터의 사냥터 효율이 실제보다 낮게 나온다. */
+export function expPenaltyFor(charLevel: number, mobLevel: number): number {
+  return getExpPenalty(Math.min(charLevel, PENALTY_CAP_LEVEL) - mobLevel);
+}

@@ -1,11 +1,15 @@
 import { MONSTER_EXP } from '@/data/monsterExp';
-import { VIP_SAUNA_EXP } from '@/data/vipSauna';
+import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { MEKABERRY_EXP } from '@/data/mekaberry';
 import { CRIMSON_MEKABERRY_EXP } from '@/data/crimsonMekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
 import { MONSTER_PARK_EXP } from '@/data/monsterPark';
+// 한계 수련의 '수련 가능 지역'을 레벨에서 구하는 데 쓴다
+import { getDefaultHunting } from '@/data/huntingGrounds';
 import { HAIMOUNTAIN, ANGLER_COMPANY, NIGHTMARE_SANCTUARY, AURUM_REGIS, DUNGEON_METACOIN } from '@/data/epicDungeon';
+// 부스터 배수의 단일 출처 — 같은 값을 cont 탭의 '부스터 환산'도 쓴다
+import { BOOSTER_SPAWN_COUNT, VIP_BOOSTER_MOB_RATE } from '@/data/boosterItems';
 
 import type { InputValues, EfficiencyItem, EpicDungeonZone, SundayType, MobGroup } from '@/types';
 
@@ -69,11 +73,9 @@ function getGroundMobExp(inputs: InputValues): number {
   return MONSTER_EXP[level] ?? 0;
 }
 
-/** 부스터 1개가 스폰하는 부스터몹 마릿수 — 100초 동안 10마리씩 19번 젠 */
-const BOOSTER_SPAWN_COUNT = 190;
-/** 부스터몹 1마리 = 일반 몹 몇 마리분 경험치인지 (VIP/HEXA) */
-const VIP_BOOSTER_MOB_RATE = 10;
-// → VIP 1개 = 190 × 10 = 1,900마리분
+// 부스터 1개 = 190마리 × 10배 = 사냥터 몹 1,900마리분.
+// 정의는 data/boosterItems.ts에 있다 — 같은 배수를 쓰는 이벤트 아이템들(혹한의 폭실리언
+// 결정 · 골드리치의 저금통)도 같은 식으로 1개당 경험치를 낸다.
 
 /** 30분 순수 사냥 경험치 (부스터 제외, 배율 적용 전) */
 export function getHunt30MinExp(inputs: InputValues): number {
@@ -108,9 +110,122 @@ export function getBase30DayExp(inputs: InputValues): number {
   return getBaseDayExp(inputs, 30);
 }
 
+/** 한계 수련 — 290레벨 이상이 쓰는 BM. '에리온의 동력석'을 쓰면 9,000마리가 충전되고,
+ *  그 마릿수를 잡는 동안 사냥 경험치에 단계별 배율이 곱해진다.
+ *  동력석은 매일 1개 무료로 주고, 추가분은 주당 50개까지 개당 1,000메포에 산다.
+ *
+ *  충전이 '시간'이 아니라 '마릿수'라서, 최종 데미지가 깎여 천천히 잡아도 받는 경험치
+ *  총량은 같다 — 감소가 깎는 건 경험치가 아니라 시간이다. 이 계산기에는 시간 축이 없어
+ *  그 손해가 숫자로 잡히지 않는다(그래서 표에서는 늘 7단계가 제일 좋게 나온다).
+ *
+ *  ⚠️ 수련은 "현재 레벨에서 이용할 수 있는 가장 높은 레벨의 사냥터"에서만 되고, 효과도 그
+ *     사냥터 안에서만 적용된다(인게임 안내). 레벨이 지역을 하나로 정하는 셈이라 — 295레벨은
+ *     기어드락, 300레벨은 울티마 폴리스 — 그보다 낮은 지역을 고른 상태면 애초에 쓸 수 없는
+ *     값이므로 0을 돌려 효율표에서 '-'로 비운다(사용자 판단).
+ *
+ *  ⚠️ 수련 배율이 안 붙는 대상이 있다 — 엘리트 몬스터·엘리트 보스 · 잠수 방지 몬스터 ·
+ *     트레져 헌터 · 부스터 몬스터 및 이벤트 몬스터(인게임 안내). 그래서 부스터·혹한의
+ *     폭실리언 결정·골드리치의 저금통·트레져 헌터·잠수맵 경험치에는 절대 곱하면 안 된다.
+ *     지금은 아래 두 함수 밖에서 이 배율을 쓰는 곳이 없다 — 전역으로 곱하지 말 것.
+ *
+ *  ⚠️ 인게임 안내상 배율은 "기본 경험치 + 아이템·버프로 증가한 경험치"에 곱해진다 — 그래서
+ *     perMob에 getExpBonusMult를 건다. 룬 해방·버닝 필드는 이 배율을 받지 않는다(확인됨).
+ *     ExpBonusModal에 룬·버닝 항목이 없어 expBonus에 안 섞이므로, 따로 뺄 것도 없다 —
+ *     모달에 룬·버닝을 넣게 되면 그때는 여기서 그 둘을 빼고 곱해야 한다. */
+/** 추가 경험치 획득량을 배율로. 정보 수정의 이중 모달(ExpBonusModal)이 채우는 값이다.
+ *  ⚠️ 도핑 항목별 %는 data/expDoping.ts 한 곳에 있다 — 여기서 다시 정의하지 말 것.
+ *  ⚠️ 룬은 여기 안 들어간다 — getBoosterExpMult 참고. */
+export function getExpBonusMult(inputs: InputValues): number {
+  return 1 + (inputs.expBonus ?? 0) / 100;
+}
+
+/** 룬 단계별 추가 경험치 % — index가 runeStage(0=없음 / 1=일반 / 2=축복) */
+export const RUNE_STAGES = [
+  { label: '없음',     pct: 0 },
+  { label: '일반 룬',   pct: 100 },
+  { label: '축복의 룬', pct: 200 },
+] as const;
+
+/** 고른 룬의 % */
+export function getRunePct(inputs: InputValues): number {
+  return RUNE_STAGES[inputs.runeStage]?.pct ?? 0;
+}
+
+/** 부스터 경험치에 쓰는 배율 — 추가 경험치 + 룬 + 버닝. 셋 다 덧셈이다.
+ *
+ *  부스터는 도핑 항목들과 셈이 다르다. 도핑은 '이걸 더 켜면 얼마가 더 들어오나'라
+ *  기준 경험치(base30)에 자기 %만 곱하면 끝이고 다른 보너스와 무관하다 — 수식상 보너스합이
+ *  상쇄돼 사라진다. 반면 부스터는 받는 경험치 자체라 그때 걸려 있는 보너스 전부에 비례한다.
+ *
+ *  ⚠️ 룬·버닝을 expBonus에 그냥 더하면 안 된다 — 한계 수련 배율은 이 둘을 받지 않는다(확인됨).
+ *     그래서 따로 들고 여기서만 합친다. */
+export function getBoosterExpMult(inputs: InputValues): number {
+  return boosterMultFromPct(getBoosterBonusPct(inputs));
+}
+
+/** 부스터가 받는 보너스 합(%) — 추가 경험치 + 룬 + 버닝.
+ *  셋 다 덧셈이라 화면에는 합계 하나만 보여 주면 된다(표·시뮬레이터의 입력칸이 이 값이다). */
+export function getBoosterBonusPct(inputs: InputValues): number {
+  return (inputs.expBonus ?? 0) + getRunePct(inputs) + (inputs.burningPct ?? 0);
+}
+
+/** 보너스 합(%) → 배율. 캐릭터 없이 숫자만으로 계산할 때 쓴다
+ *  (캐릭터를 추가하지 않은 사람도 표·시뮬레이터를 쓸 수 있어야 한다). */
+export function boosterMultFromPct(pct: number): number {
+  return 1 + pct / 100;
+}
+
+export const LIMIT_TRAINING_MIN_LEVEL = 290;
+/** 동력석 1개가 충전하는 마릿수 */
+export const LIMIT_TRAINING_CHARGE = 9_000;
+/** 동력석 1개 가격(메포) — 매일 받는 1개는 공짜라 효율표에서 다루지 않는다(가격 0이면 효율이 무한대) */
+export const LIMIT_TRAINING_MEPO = 1_000;
+/** 단계별 효과 (index 0 = 1단계) — [사냥 경험치 배율, 최종 데미지 감소 %] */
+export const LIMIT_TRAINING_STAGES: readonly (readonly [number, number])[] = [
+  [1.5, 45], [1.7, 60], [1.9, 70], [2.05, 75], [2.2, 80], [2.35, 85], [2.5, 90],
+];
+export const LIMIT_TRAINING_RATES = LIMIT_TRAINING_STAGES.map(([rate]) => rate);
+export const LIMIT_TRAINING_MAX_STAGE = LIMIT_TRAINING_STAGES.length;
+
+/** 한계 수련 동력석 1개로 '더' 받는 경험치.
+ *
+ *  9,000마리는 수련이 없어도 어차피 잡을 몹이라, 평소보다 더 들어오는 (배율 - 1)만 센다.
+ *  몹 1마리 값은 getGroundMobExp(부스터 기준)가 아니라 사냥 경험치 쪽을 쓴다 — 수련은
+ *  일반 사냥터 몹이 대상이라 레벨차 경험치 페널티를 그대로 받기 때문이다. */
+/** 그 레벨에서 수련이 되는 지역 — '레벨 이하 몹이 있는 가장 높은 지역'이라 사냥터 기본값과 같다 */
+export function getLimitTrainingRegion(charLevel: number): string {
+  return getDefaultHunting(charLevel).region;
+}
+
+/** 지금 캐릭터·사냥터에서 한계 수련을 쓸 수 있는가.
+ *  효율표 항목명('한계 수련 N단계')과 경험치 계산이 같은 판단을 쓰도록 여기 한 곳에 둔다 —
+ *  둘이 어긋나면 '7단계'라고 적힌 행의 값이 '-'로 나오는 꼴이 된다. */
+export function canLimitTrain(inputs: InputValues): boolean {
+  // 수련 지역 밖에서는 쓸 수 없다 — 고른 사냥터가 거기가 아니면 값이 없다
+  return inputs.charLevel >= LIMIT_TRAINING_MIN_LEVEL
+    && inputs.huntingRegion === getLimitTrainingRegion(inputs.charLevel);
+}
+
+export function getLimitTrainingExp(inputs: InputValues): number {
+  if (!canLimitTrain(inputs)) return 0;
+  const rate = LIMIT_TRAINING_RATES[inputs.limitTrainingStage - 1];
+  if (!rate) return 0;
+  const mobs = getMobs(inputs);
+  const count = mobs.reduce((sum, m) => sum + m.count, 0);
+  if (count <= 0) return 0;
+  // 인게임 안내대로 배율은 '기본 + 아이템·버프로 증가한 경험치'에 곱해진다
+  const perMob = (getHuntingExpCore(inputs.charLevel, mobs) / count) * getExpBonusMult(inputs);
+  return perMob * LIMIT_TRAINING_CHARGE * (rate - 1);
+}
+
+/** 한계 수련 동력석 1개의 메소 환산 가격 */
+export function getLimitTrainingPrice(mesoMarketRate: number): number {
+  return mepoToMeso(LIMIT_TRAINING_MEPO, mesoMarketRate);
+}
+
 /** VIP 사우나 경험치 */
 export function getVipSaunaExp(charLevel: number): number {
-  return VIP_SAUNA_EXP[charLevel] ?? 0;
+  return DIVE_MAP_EXP[charLevel] ?? 0;
 }
 
 /** VIP 사우나 메소 가격 */
@@ -228,8 +343,8 @@ export function getSuperExpCouponExp(charLevel: number): number {
 //
 // ⚠️ 이들의 구성품 계산이던 getCrimsonMekaberryExp · getSuperExpCouponExp는 남겨 뒀다 —
 //    농장·교환권 데이터 조회 함수라 다음 패스류 상품이 나오면 그대로 다시 쓴다.
-// ⚠️ inputs.expBonus(추가 경험치 획득량)를 쓰는 계산이 전부 사라져 정보 수정의 입력칸을
-//    비활성화해 뒀다. 부스터류 상품이 다시 나오면 getExpBonusMult부터 되살린다.
+// ⚠️ getExpBonusMult는 한계 수련이 쓰게 되면서 되살렸다. 부스터류 상품이 다시 나오면
+//    getVipBoosterExp를 복원하고 거기에도 같은 배율을 걸면 된다.
 
 /** 마스터라벨 성장 플러스 — 넥슨캐시 40,000원. 90일간 추가 경험치.
  *  계산은 30일 도핑과 동일한 공식에 기간만 90일을 적용한다. */
@@ -366,6 +481,10 @@ export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0):
     item(`몬스터파크(${parkZone}) 썬데이`, 'BM', getMonsterParkExp(parkZone, '썬데이', monsterParkBonus), parkPrice),
     item('VIP 사우나',          'BM', vipExp, vipPrice),
     item('마스터라벨 성장 플러스', 'BM', getMasterLabelPlusExp(inputs), getMasterLabelPlusPrice(inputs)),
+    // 한계 수련 — 이름 규칙은 효율표와 같다(쓸 수 있을 때만 단계를 붙인다).
+    // 못 쓰는 상태면 exp가 0이라 ratio도 0 → 순위 대신 '-'가 붙고 맨 아래로 간다.
+    item(canLimitTrain(inputs) ? `한계 수련 ${inputs.limitTrainingStage}단계` : '한계 수련',
+         'BM', getLimitTrainingExp(inputs), getLimitTrainingPrice(mesoMarketRate)),
   ];
 
   return items.sort((a, b) => b.ratio - a.ratio);

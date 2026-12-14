@@ -10,6 +10,8 @@ export interface SubTabItem<K extends string = string> {
   iconExt?: 'png' | 'webp';
   /** 아이콘 여백이 제각각인 이미지 보정용(예: 트레져 박스 'scale-125') */
   iconClassName?: string;
+  /** 이벤트 한정이면 기간('M/D-M/D') — 탭 우측에 EVENT 휘장이 붙는다 */
+  eventPeriod?: string;
 }
 
 interface Props<K extends string> {
@@ -45,6 +47,16 @@ export default function SubTabs<K extends string>({ items, current, onSelect }: 
               className={'w-5 h-5 shrink-0 object-contain ' + (it.iconClassName ?? '')}
             />
             {it.label}
+            {/* 좌측 메뉴의 EVENT 휘장과 같은 노랑. 탭은 높이가 낮아 기간은 툴팁으로만 */}
+            {it.eventPeriod && (
+              <span
+                title={it.eventPeriod}
+                className={
+                  'px-1 py-px rounded text-[9px] font-bold leading-none shrink-0 ' +
+                  (active ? 'bg-white/25 text-white' : 'bg-amber-400 text-amber-950')
+                }
+              >EVENT</span>
+            )}
           </button>
         );
       })}
