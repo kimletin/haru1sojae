@@ -965,6 +965,13 @@ export default function Home() {
       ) : (
       <div className="mx-auto px-4 py-6">
         <div className="w-full max-w-[905px] mx-auto">
+          {/* 실측 전이라 가정으로 들어간 값이 있으면 알린다 (data/pendingValues.ts).
+              캐릭터 슬롯 줄 위, 전체 폭 — 어느 탭에서든 같은 자리에 보인다. */}
+          {activeTab !== '정보 센터' && (
+            <div className="mb-2">
+              <PendingNotice />
+            </div>
+          )}
           {/* flex-wrap — 슬롯이 많거나 닉네임이 길면 칩 단위로 다음 줄에 넘긴다.
               없으면 칩이 눌려 닉네임이 칩 안에서 줄바꿈돼 편집이 어려워진다. */}
           {activeTab !== '정보 센터' && (
@@ -1068,11 +1075,6 @@ export default function Home() {
           {/* 실측 전이라 가정으로 들어간 값이 있으면 알린다 (data/pendingValues.ts).
               탭 본문 위에 전체 폭으로 둬서 어느 탭에서든 같은 자리에 보인다.
               ⚠️ 탭 안에 넣으면 그 탭만 아래로 밀려 좌측 메뉴와 표가 어긋난다. */}
-          {activeTab !== '정보 센터' && (
-            <div className="mb-1.5">
-              <PendingNotice />
-            </div>
-          )}
           {activeTab === '경험치 효율표' ? (
             numSlots === 0 ? (
             /* 캐릭터가 없을 때: 빈 화면 대신 예시 입력값으로 계산한 표를 그대로 보여준다.
