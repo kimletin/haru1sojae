@@ -20,6 +20,7 @@ import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 import { pctNoSign, canShowPct, type ExpTableProps } from '@/components/expContents/shared';
 import SubTabs from '@/components/expContents/SubTabs';
+import PendingNotice from '@/components/table/PendingNotice';
 import { SingleTable } from '@/components/expContents/SingleTable';
 import EpicDungeonSection from '@/components/expContents/EpicDungeonSection';
 import TreasureHunterSection from '@/components/expContents/TreasureHunterSection';
@@ -273,6 +274,9 @@ export default function ExpContentsTab({
       /* 우측 콘텐츠 영역: 콜아웃(블루베리/메카베리) + 표/시뮬레이터
          상단 선택 버튼 · 농장 팁 콜아웃 · 표/시뮬레이터 사이는 에픽 던전·트레져 헌터와 같은 6px */
       <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+        {/* 실측 전이라 가정으로 들어간 값이 있으면 맨 위에 알린다 (data/pendingValues.ts).
+            효율표가 아니라 여기 둔 이유 — 해당 값들이 전부 이 탭의 표(농장·이벤트)에 있다. */}
+        <PendingNotice />
         {/* 하위 종류 선택(잠수맵 / EXP 교환권 / 농장) — 표+시뮬레이터 전체 폭을 덮도록 맨 위에 둔다.
             농장 팁 콜아웃보다도 위 — 선택에 따라 팁 내용이 바뀌므로 버튼이 먼저 와야 읽힌다. */}
         {subChoices && (

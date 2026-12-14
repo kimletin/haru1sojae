@@ -3,10 +3,13 @@
 import { useEffect } from 'react';
 import type { InputValues } from '@/types';
 import CharacterInfoStep from '@/components/character/CharacterInfoStep';
+import type { ExpBonusAuto } from '@/data/expDoping';
 import { lockScroll, unlockScroll } from '@/lib/scrollLock';
 
 interface Props {
   charName: string;
+  /** API가 읽어 온 추가 경험치 값들 (도핑 key → %) */
+  expBonusAuto?: ExpBonusAuto;
   initialInputs: InputValues;
   onApply: (inputs: InputValues) => void;
   onClose: () => void;
@@ -14,7 +17,7 @@ interface Props {
   apiMasterLabelCount?: number | null;
 }
 
-export default function CharacterInfoModal({ charName, initialInputs, onApply, onClose, loadSources, apiMasterLabelCount }: Props) {
+export default function CharacterInfoModal({ charName, expBonusAuto, initialInputs, onApply, onClose, loadSources, apiMasterLabelCount }: Props) {
   useEffect(() => {
     lockScroll();
     return unlockScroll;
@@ -32,6 +35,7 @@ export default function CharacterInfoModal({ charName, initialInputs, onApply, o
         </div>
         <CharacterInfoStep
           charName={charName}
+          expBonusAuto={expBonusAuto}
           initialInputs={initialInputs}
           submitLabel="적용"
           disableIfUnchanged

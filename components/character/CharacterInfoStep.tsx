@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
 import { displayLabel } from '@/components/ui/ItemName';
 import ExpBonusModal from '@/components/character/ExpBonusModal';
+import { DOPING_DEFAULTS, sumExpDoping, mergeDoping, pickStoredDoping, type ExpBonusAuto } from '@/data/expDoping';
 import { LIMIT_TRAINING_STAGES, LIMIT_TRAINING_MAX_STAGE } from '@/lib/calculator';
 import type { InputValues } from '@/types';
 import { DEFAULT_INPUTS, RESET_KEEP_KEYS } from '@/data/defaults';
@@ -16,6 +17,8 @@ import TooltipWrapper from '@/components/ui/TooltipWrapper';
 
 interface Props {
   charName: string;
+  /** API가 읽어 온 추가 경험치 값들 (도핑 key → %) — expBonusAuto()가 만든다 */
+  expBonusAuto?: ExpBonusAuto;
   initialInputs: InputValues;
   onSubmit: (inputs: InputValues) => void;
   onBack?: () => void;             // 있을 때만 "뒤로" 표시
@@ -123,12 +126,25 @@ function TooltipIcon({ text }: { text: React.ReactNode }) {
   );
 }
 
-export default function CharacterInfoStep({ charName, initialInputs, onSubmit, onBack, submitLabel = '추가', disableIfUnchanged = false, loadSources = [], apiMasterLabelCount = null }: Props) {
+export default function CharacterInfoStep({ charName, expBonusAuto = {}, initialInputs, onSubmit, onBack, submitLabel = '추가', disableIfUnchanged = false, loadSources = [], apiMasterLabelCount = null }: Props) {
   const [d, setD] = useState<InputValues>(initialInputs);
   const [showLoad, setShowLoad] = useState(false);
   const [showDoping, setShowDoping] = useState(false);
   const set = <K extends keyof InputValues>(key: K, value: InputValues[K]) =>
     setD(prev => ({ ...prev, [key]: value }));
+
+  // 실제로 쓰는 선택 = 저장값 + API가 읽은 값 + 기본 소모품.
+  // API 칸은 저장하지 않으므로(pickStoredDoping) 여기서 늘 최신값이 섞인다 — 모달에 따로
+  // 갱신 버튼을 둘 이유가 없다. 캐릭터 갱신(1분 쿨다운)이 auto를 새로 내려 주면 바로 반영된다.
+  const doping = useMemo(() => mergeDoping(d.expDoping, expBonusAuto), [d.expDoping, expBonusAuto]);
+
+  // 합계를 입력값에 반영한다 — 모달을 안 열어도 숫자가 맞게 나오도록.
+  // ⚠️ expBonusAuto는 부모가 useMemo로 고정해 줘야 한다. 매 렌더 새 객체여도 합계가 같으면
+  //    prev를 그대로 돌려주므로 상태는 안 바뀌지만, 쓸데없이 돌긴 한다.
+  useEffect(() => {
+    const total = sumExpDoping(doping);
+    setD(prev => (prev.expBonus === total ? prev : { ...prev, expBonus: total }));
+  }, [doping]);
 
   const unchanged = disableIfUnchanged && JSON.stringify(d) === JSON.stringify(initialInputs);
 
@@ -164,6 +180,10 @@ export default function CharacterInfoStep({ charName, initialInputs, onSubmit, o
       next.monsterLevel = ground.mobs[0].level;
       next.mobCount = ground.mobs.reduce((s, m) => s + m.count, 0);
       next.boosterMonsterLevel = ground.boosterLevel ?? ground.mobs[ground.mobs.length - 1].level;
+      // 도핑은 저장 칸(소모품·PC방)만 기본값으로 되돌린다. API 칸은 저장돼 있지 않아
+      // mergeDoping이 다시 섞어 주므로, 여기서 비워도 심볼·칭호·유니온은 안 사라진다.
+      next.expDoping = { ...DOPING_DEFAULTS };
+      next.expBonus = sumExpDoping(mergeDoping(next.expDoping, expBonusAuto));
       return next;
     });
   };
@@ -250,10 +270,10 @@ export default function CharacterInfoStep({ charName, initialInputs, onSubmit, o
           </div>
         </div>
 
-        {/* 2열: 사냥 시간 + 부스터 + 마스터라벨 + 한계 수련 + 몬스터파크 */}
+        {/* 2열: 사냥 정보 + 부스터 + 마스터라벨 + 한계 수련 + 몬스터파크 */}
         <div className="min-w-0 pt-2 border-t border-gray-100 dark:border-zinc-700 lg:pt-0 lg:border-t-0 lg:border-l lg:pl-4">
           <div>
-            <p className={sectionLabel}>사냥 시간</p>
+            <p className={sectionLabel}>사냥 정보</p>
             <div className="flex items-center gap-2 py-0.5">
               <img src={`/icons/${assetSlug('소재비')}.png`} alt="" className="w-6 h-6 lg:w-5 lg:h-5 shrink-0 object-contain" />
               <label className="text-[13px] lg:text-xs whitespace-nowrap flex-1 text-gray-700 dark:text-zinc-300">일 평균 재획</label>
@@ -272,20 +292,20 @@ export default function CharacterInfoStep({ charName, initialInputs, onSubmit, o
           </div>
 
           {/* 추가 경험치 획득량 — 한계 수련 배율이 이 값까지 포함해 곱해진다.
-              [고르기]로 항목을 체크하면 합계가 자동으로 들어가고, 직접 적어도 된다. */}
-          <div className="border-t border-gray-100 dark:border-zinc-700 mt-2 pt-2">
-            <div className="flex items-center gap-1 mb-1">
-              <span className="text-xs text-orange-500 dark:text-orange-400 font-bold">추가 경험치 획득량</span>
-              <TooltipIcon text="사냥 중 떠 있는 추가 경험치 획득량입니다(룬, 버닝 포함). [고르기]에서 쓰는 항목을 체크하면 합계가 자동으로 들어갑니다." />
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex-1 min-w-0">
-                <NumField label="획득량" value={d.expBonus} onChange={v => set('expBonus', v)} unit="%" max={9999} icon="추가 경험치 50%" width="w-[90px] lg:w-[80px]" />
-              </div>
+              입력칸 없이 [도핑 선택]에서만 정한다 — 항목마다 %가 정해져 있어 직접 적을 이유가
+              없고, 직접 적게 두면 API가 읽어 온 값과 엇갈렸을 때 어느 쪽이 맞는지 알 수 없다. */}
+          <div className="border-b border-gray-100 dark:border-zinc-700 mb-2 pb-2">
+            <div className="flex items-center gap-2 py-0.5">
+              <img src={`/icons/${assetSlug('추가 경험치 50%')}.png`} alt="" className="w-5 h-5 shrink-0 object-contain" />
+              <span className="flex-1 min-w-0 text-[13px] lg:text-xs whitespace-nowrap text-gray-700 dark:text-zinc-300">추가 경험치</span>
+              {/* 수치 색은 바로 위 '일 평균 재획'과 같게 — 주황은 강조가 너무 세다 */}
+              <span className="text-[13px] lg:text-xs font-semibold text-gray-700 dark:text-zinc-100">
+                {d.expBonus.toLocaleString('ko-KR')}%
+              </span>
               <button
                 onClick={() => setShowDoping(true)}
                 className="shrink-0 h-7 px-2 rounded border border-gray-300 dark:border-zinc-600 text-[11px] text-gray-600 dark:text-zinc-300 cursor-pointer hover:border-orange-400 hover:text-orange-500"
-              >고르기</button>
+              >도핑 선택</button>
             </div>
           </div>
 
@@ -535,8 +555,13 @@ export default function CharacterInfoStep({ charName, initialInputs, onSubmit, o
       {/* 추가 경험치 고르기 — 정보 수정 위에 겹치는 이중 모달 */}
       {showDoping && (
         <ExpBonusModal
-          selection={d.expDoping ?? {}}
-          onApply={(selection, totalPct) => setD(prev => ({ ...prev, expDoping: selection, expBonus: totalPct }))}
+          selection={doping}
+          auto={expBonusAuto}
+          onApply={(selection, totalPct) => setD(prev => ({
+            // 손대지 않은 API 칸은 저장하지 않는다 — 심볼을 키우거나 칭호를 바꿨을 때 옛 값이 남으면 안 된다.
+            // 고친 칸은 저장해야 한다(안 그러면 적용 직후 API 값으로 되돌아간다).
+            ...prev, expDoping: pickStoredDoping(selection, expBonusAuto), expBonus: totalPct,
+          }))}
           onClose={() => setShowDoping(false)}
         />
       )}

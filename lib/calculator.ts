@@ -129,9 +129,9 @@ export function getBase30DayExp(inputs: InputValues): number {
  *     지금은 아래 두 함수 밖에서 이 배율을 쓰는 곳이 없다 — 전역으로 곱하지 말 것.
  *
  *  ⚠️ 인게임 안내상 배율은 "기본 경험치 + 아이템·버프로 증가한 경험치"에 곱해진다 — 그래서
- *     perMob에 getExpBonusMult를 건다. 룬 해방·버닝 필드가 이 배율을 받는지는 아직 확인하지
- *     못했다. 안 받는 게 맞으면 추가 경험치를 '도핑'과 '룬·버닝'으로 나눠 들고 여기서는
- *     도핑분만 쓰면 된다(ExpBonusModal이 항목별로 저장하고 있어 나누기 쉽다). */
+ *     perMob에 getExpBonusMult를 건다. 룬 해방·버닝 필드는 이 배율을 받지 않는다(확인됨).
+ *     ExpBonusModal에 룬·버닝 항목이 없어 expBonus에 안 섞이므로, 따로 뺄 것도 없다 —
+ *     모달에 룬·버닝을 넣게 되면 그때는 여기서 그 둘을 빼고 곱해야 한다. */
 /** 추가 경험치 획득량을 배율로. 정보 수정의 이중 모달(ExpBonusModal)이 채우는 값이다.
  *  ⚠️ 도핑 항목별 %는 data/expDoping.ts 한 곳에 있다 — 여기서 다시 정의하지 말 것. */
 export function getExpBonusMult(inputs: InputValues): number {
@@ -160,10 +160,17 @@ export function getLimitTrainingRegion(charLevel: number): string {
   return getDefaultHunting(charLevel).region;
 }
 
-export function getLimitTrainingExp(inputs: InputValues): number {
-  if (inputs.charLevel < LIMIT_TRAINING_MIN_LEVEL) return 0;
+/** 지금 캐릭터·사냥터에서 한계 수련을 쓸 수 있는가.
+ *  효율표 항목명('한계 수련 N단계')과 경험치 계산이 같은 판단을 쓰도록 여기 한 곳에 둔다 —
+ *  둘이 어긋나면 '7단계'라고 적힌 행의 값이 '-'로 나오는 꼴이 된다. */
+export function canLimitTrain(inputs: InputValues): boolean {
   // 수련 지역 밖에서는 쓸 수 없다 — 고른 사냥터가 거기가 아니면 값이 없다
-  if (inputs.huntingRegion !== getLimitTrainingRegion(inputs.charLevel)) return 0;
+  return inputs.charLevel >= LIMIT_TRAINING_MIN_LEVEL
+    && inputs.huntingRegion === getLimitTrainingRegion(inputs.charLevel);
+}
+
+export function getLimitTrainingExp(inputs: InputValues): number {
+  if (!canLimitTrain(inputs)) return 0;
   const rate = LIMIT_TRAINING_RATES[inputs.limitTrainingStage - 1];
   if (!rate) return 0;
   const mobs = getMobs(inputs);
@@ -437,6 +444,10 @@ export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0):
     item(`몬스터파크(${parkZone}) 썬데이`, 'BM', getMonsterParkExp(parkZone, '썬데이', monsterParkBonus), parkPrice),
     item('VIP 사우나',          'BM', vipExp, vipPrice),
     item('마스터라벨 성장 플러스', 'BM', getMasterLabelPlusExp(inputs), getMasterLabelPlusPrice(inputs)),
+    // 한계 수련 — 이름 규칙은 효율표와 같다(쓸 수 있을 때만 단계를 붙인다).
+    // 못 쓰는 상태면 exp가 0이라 ratio도 0 → 순위 대신 '-'가 붙고 맨 아래로 간다.
+    item(canLimitTrain(inputs) ? `한계 수련 ${inputs.limitTrainingStage}단계` : '한계 수련',
+         'BM', getLimitTrainingExp(inputs), getLimitTrainingPrice(mesoMarketRate)),
   ];
 
   return items.sort((a, b) => b.ratio - a.ratio);

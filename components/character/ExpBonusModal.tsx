@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
-import { EXP_DOPING, sumExpDoping, type DopingItem, type DopingBox } from '@/data/expDoping';
+import { EXP_DOPING, sumExpDoping, isBlocked, type DopingItem, type DopingBox, type ExpBonusAuto } from '@/data/expDoping';
 
 interface Props {
-  /** 지금까지 고른 것 (key → check는 0/1, percent·level은 적은 숫자) */
+  /** 지금까지 고른 것 (key → check는 0/1, percent는 적은 숫자) */
   selection: Record<string, number>;
+  /** API가 읽어 온 값 (도핑 key → %). 처음 열 때와 갱신할 때 이 값으로 칸을 채운다. */
+  auto: ExpBonusAuto;
   onApply: (selection: Record<string, number>, totalPct: number) => void;
   onClose: () => void;
 }
@@ -16,25 +18,27 @@ interface Props {
  *  입력칸에 포커스를 주면 커서가 깜빡여서 체크처럼 눌린 건지 헷갈린다.
  *  ⚠️ 이 칸은 button이 아니라 div라(숫자 칸이 input을 품어야 해서) 누른 자리에 글자 캐럿이
  *     놓인다 — select-none으로 막고, 아이콘은 pointer-events-none으로 클릭 대상에서 뺀다. */
-function Tile({ item, value, onChange }: { item: DopingItem; value: number; onChange: (v: number) => void }) {
-  const on = value > 0;
+function Tile({ item, value, blocked, onChange }: { item: DopingItem; value: number; blocked: boolean; onChange: (v: number) => void }) {
+  const on = !blocked && value > 0;
   const label = item.short ?? item.name;
   const check = item.input === 'check';
   // 체크박스 자체를 누른 건 그 요소가 처리한다 — 여기서 또 뒤집으면 도로 꺼진다
   const hit = (e: React.MouseEvent) => {
-    if (!check || (e.target as HTMLElement).tagName === 'INPUT') return;
+    if (blocked || !check || (e.target as HTMLElement).tagName === 'INPUT') return;
     onChange(on ? 0 : 1);
   };
   return (
     <div
-      title={item.name}
+      title={blocked ? `${item.name} — 챌린저스 월드에서는 쓸 수 없습니다` : item.name}
       onClick={hit}
       className={
         'w-[68px] shrink-0 flex flex-col items-center gap-0.5 p-1 rounded border-2 transition-colors select-none ' +
-        (check ? 'cursor-pointer ' : '') +
-        (on
-          ? 'bg-orange-50 dark:bg-orange-900/30 border-orange-500'
-          : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 hover:border-orange-400')
+        (blocked
+          ? 'opacity-40 cursor-not-allowed bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600'
+          : (check ? 'cursor-pointer ' : '') +
+            (on
+              ? 'bg-orange-50 dark:bg-orange-900/30 border-orange-500'
+              : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 hover:border-orange-400'))
       }
     >
       <div className="relative w-8 h-8 flex items-center justify-center">
@@ -51,25 +55,42 @@ function Tile({ item, value, onChange }: { item: DopingItem; value: number; onCh
         <input
           type="checkbox"
           checked={on}
+          disabled={blocked}
           onChange={e => onChange(e.target.checked ? 1 : 0)}
-          className="w-3.5 h-3.5 accent-orange-500 cursor-pointer"
+          className="w-3.5 h-3.5 accent-orange-500 cursor-pointer disabled:cursor-not-allowed"
         />
       ) : (
-        <input
-          type="number"
-          value={value || ''}
-          min={0}
-          onChange={e => onChange(Math.max(0, Number(e.target.value) || 0))}
-          // 칸 전체에 select-none을 걸어 뒀으니 입력칸에서만 되돌린다 — 안 그러면 글자 선택이 안 된다
-          className="w-full h-5 text-[11px] text-center rounded border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-gray-700 dark:text-zinc-100 select-text cursor-text"
-        />
+        /* 단위는 정보 수정 창의 NumField와 같은 방식 — 칸 안 오른쪽에 겹쳐 두고 글자는 pr로 비켜 준다.
+           레벨 항목(메르 링크·제로 유니온)은 %가 아니라 레벨을 적는 자리라 Lv로 둔다. */
+        <div className="relative w-full">
+          <input
+            type="number"
+            value={blocked ? '' : value || ''}
+            min={0}
+            disabled={blocked}
+            onChange={e => onChange(Math.max(0, Number(e.target.value) || 0))}
+            // 칸 전체에 select-none을 걸어 뒀으니 입력칸에서만 되돌린다 — 안 그러면 글자 선택이 안 된다.
+            // text-center! — globals.css의 `input[type=number] { text-align: right }`가 레이어 밖
+            // 요소 선택자라 유틸리티 클래스를 이긴다. ! 가 없으면 오른쪽으로 붙는다.
+            className="w-full h-5 text-[11px] text-center! pr-3.5 rounded border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-gray-700 dark:text-zinc-100 select-text cursor-text"
+          />
+          <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[9px] text-gray-400 dark:text-zinc-500 pointer-events-none">
+            {item.input === 'level' ? 'Lv' : '%'}
+          </span>
+        </div>
       )}
     </div>
   );
 }
 
-export default function ExpBonusModal({ selection, onApply, onClose }: Props) {
-  const [sel, setSel] = useState<Record<string, number>>(selection);
+export default function ExpBonusModal({ selection, auto, onApply, onClose }: Props) {
+  // selection은 이미 mergeDoping()으로 합쳐져 들어온다. auto 프리필은 보루로만 남겨 둔다 —
+  // API 칸은 저장하지 않아 늘 최신값이 selection에 들어 있다(그래서 '갱신' 개념이 없다).
+  const [sel, setSel] = useState<Record<string, number>>(() => {
+    const next = { ...selection };
+    for (const [key, pct] of Object.entries(auto)) if (next[key] === undefined) next[key] = pct;
+    return next;
+  });
   const total = sumExpDoping(sel);
 
   // 스크롤 잠금은 부모(정보 수정)가 이미 걸어 뒀다. lib/scrollLock은 중첩을 세지 않아
@@ -95,10 +116,13 @@ export default function ExpBonusModal({ selection, onApply, onClose }: Props) {
         className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl p-5 w-full max-w-[560px] max-h-[88vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-bold text-gray-900 dark:text-zinc-100">
-            추가 경험치 <span className="text-orange-500">{total}%</span>
-          </h2>
+        <div className="flex items-start justify-between mb-3">
+          <div>
+            <h2 className="text-base font-bold text-gray-900 dark:text-zinc-100">추가 경험치 획득량</h2>
+            <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
+              현재 획득량: <span className="text-orange-500 font-bold">{total}%</span>
+            </p>
+          </div>
           <button
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300 transition-colors cursor-pointer text-xl leading-none"
@@ -116,12 +140,21 @@ export default function ExpBonusModal({ selection, onApply, onClose }: Props) {
                   <div
                     key={bi}
                     className={
-                      'flex flex-wrap gap-1.5 ' +
-                      (box.pickOne ? 'border border-dashed border-gray-300 dark:border-zinc-600 rounded p-1' : '')
+                      // 택1 테두리는 '하나만 고르는 칸'임을 알리는 유일한 표시라 남긴다.
+                      // 대신 택1이 아닌 묶음에도 같은 두께의 투명 테두리를 줘 높이를 맞춘다 —
+                      // 없으면 한 줄에 섞였을 때 택1 쪽만 10px 내려앉는다.
+                      'flex flex-wrap gap-1.5 rounded p-1 border ' +
+                      (box.pickOne ? 'border-dashed border-gray-300 dark:border-zinc-600' : 'border-transparent')
                     }
                   >
                     {box.items.map(it => (
-                      <Tile key={it.key} item={it} value={sel[it.key] ?? 0} onChange={v => setItem(box, it.key, v)} />
+                      <Tile
+                        key={it.key}
+                        item={it}
+                        value={sel[it.key] ?? 0}
+                        blocked={isBlocked(box, it.key, sel)}
+                        onChange={v => setItem(box, it.key, v)}
+                      />
                     ))}
                   </div>
                 ))}
@@ -130,14 +163,14 @@ export default function ExpBonusModal({ selection, onApply, onClose }: Props) {
           </div>
         ))}
 
-        <div className="flex gap-2 pt-1">
+        <div className="flex justify-end items-center gap-1.5 pt-1">
           <button
             onClick={onClose}
-            className="flex-1 h-9 rounded border border-gray-300 dark:border-zinc-600 text-sm text-gray-600 dark:text-zinc-300 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+            className="h-7 px-3 rounded border border-gray-300 dark:border-zinc-600 text-[11px] text-gray-600 dark:text-zinc-300 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
           >취소</button>
           <button
             onClick={() => { onApply(sel, total); onClose(); }}
-            className="flex-1 h-9 rounded bg-orange-500 text-white text-sm font-semibold cursor-pointer hover:bg-orange-600"
+            className="h-7 px-3 rounded bg-orange-500 text-white text-[11px] font-semibold cursor-pointer hover:bg-orange-600"
           >적용</button>
         </div>
       </div>

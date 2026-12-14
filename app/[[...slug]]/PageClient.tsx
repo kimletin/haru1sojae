@@ -20,6 +20,7 @@ import AdSenseScript from '@/components/ui/AdSenseScript';
 import PrivacyTab from '@/components/privacy/PrivacyTab';
 import CharacterSearchModal, { type CharacterInfo } from '@/components/character/CharacterSearchModal';
 import CharacterCard, { type HistoryPoint, type Ranking } from '@/components/table/CharacterCard';
+import { expBonusAuto } from '@/data/expDoping';
 import { SunIcon, MoonIcon, TabIcon } from '@/components/ui/Icons';
 import type { CharMeta } from '@/types';
 import { DEFAULT_INPUTS } from '@/data/defaults';
@@ -432,6 +433,22 @@ export default function Home() {
       monsterParkBonuses: mpBonus > 0 ? [{ name: '보약', pct: mpBonus, icon: null }] : null,
       epicDungeonBonuses: epBonus > 0 ? [{ name: '보약', pct: epBonus, icon: null }] : null,
       treasureBonuses: trBonus > 0 ? [{ name: '보약', pct: trBonus, icon: null }] : null,
+      // 수동 추가에는 사냥 경험치 보약 입력칸이 없다 — API 조회(아래 skillData)에서만 채워진다
+      huntExpBonus: null,
+      huntExpBonuses: null,
+      unionRaiderExpBonus: null,
+      unionPlaceExpBonus: null,
+      unionArtifactExpBonus: null,
+      hyperStatExpBonus: null,
+      linkExpBonus: null,
+      holySymbolBonus: null,
+      solJanusBonus: null,
+      grandAuthenticExpBonus: null,
+      authenticExpBonus: null,
+      titleExpBonus: null,
+      pendantExpBonus: null,
+      bloodRingExpBonus: null,
+      boostRingExpBonus: null,
       skillUpdatedAt: mpBonus > 0 || epBonus > 0 || trBonus > 0 ? Date.now() : null,
       manualExpRate: !info.ocid && info.expRate != null ? info.expRate : null,
       masterLabelCount: null,
@@ -479,6 +496,15 @@ export default function Home() {
     });
   };
 
+  /** 지금 캐릭터의 자동 입력 값. 매 렌더 새 객체를 만들면 CharacterInfoStep의 합계 계산
+   *  effect가 계속 돌아 useMemo로 고정한다.
+   *  ⚠️ 이 값은 저장하지 않는다 — 캐릭터 갱신(REFRESH_COOLDOWN, 1분)이 charMetas를 새로 채우면
+   *     여기서 바로 다시 만들어진다. 그래서 추가 경험치만 따로 갱신할 길을 두지 않는다. */
+  const activeExpBonusAuto = useMemo(
+    () => expBonusAuto({ ...charMetas[activePreset], charClass: charMetas[activePreset]?.class }),
+    [charMetas, activePreset],
+  );
+
   // 캐릭터 데이터 갱신(앱 레벨) — 진입/F5/탭전환/슬롯전환 시 호출. 1분 쿨다운(성공·실패 공통).
   // 매 렌더마다 최신 클로저로 재할당해 stale 클로저 방지.
   refreshCharRef.current = async (presetIdx: number) => {
@@ -507,11 +533,12 @@ export default function Home() {
       // "조회 실패"만으로는 이전 여부를 알 수 없다. /id의 답을 기준으로 삼는 게 확실하다.
       // 이름→ocid는 60초 캐시(전 방문자 공유)라 이 호출 자체의 부담은 거의 없다. 다만 만료 후
       // 첫 요청은 옛 값을 받으므로(stale-while-revalidate), 리프 직후 재연결이 한 사이클 늦을 수 있다.
-      const [histData, rankData, skillData, cashData, idData] = await Promise.all([
+      const [histData, rankData, skillData, cashData, expBonusData, idData] = await Promise.all([
         fetch(`/api/character/history?ocid=${encodeURIComponent(ocid)}`).then(r => r.json()),
         fetch(`/api/character/ranking?${rankParams}`).then(r => r.json()),
         fetch(`/api/character/skill?ocid=${encodeURIComponent(ocid)}`).then(r => r.json()),
         fetch(`/api/character/cashitem?ocid=${encodeURIComponent(ocid)}`).then(r => r.json()),
+        fetch(`/api/character/expbonus?ocid=${encodeURIComponent(ocid)}`).then(r => r.json()).catch(() => null),
         fetch(`/api/character?name=${encodeURIComponent(presetNames[presetIdx])}`).then(r => r.json()).catch(() => null),
       ]);
 
@@ -579,6 +606,7 @@ export default function Home() {
       }
       const skillOk = skillData && skillData.monsterParkBonus !== undefined;
       const cashOk  = cashData && typeof cashData.masterLabelCount === 'number';
+      const expBonusOk = expBonusData && typeof expBonusData.raiderExpBonus === 'number';
 
       // await 도중 슬롯이 바뀌었을 수 있으므로, 화면 상태에 반영하기 직전에
       // 현재 활성 슬롯(ref는 항상 최신)과 다시 비교한다.
@@ -591,10 +619,15 @@ export default function Home() {
       }
       if (rankOk && stillActive) setCharRanking(rankData);
 
-      if (imageOk || skillOk || cashOk) {
+      if (imageOk || skillOk || cashOk || expBonusOk) {
         const metaUpdate: Record<string, unknown> = {};
         // 실제 착용 개수는 입력값(수동 우선)과 별개로 보관 — 입력정보에서 "실착" 표시에 쓰인다
-        if (cashOk) metaUpdate.masterLabelCount = cashData.masterLabelCount;
+        if (cashOk) {
+          metaUpdate.masterLabelCount = cashData.masterLabelCount;
+          // 혈반·부스트링도 같은 응답(캐시 장비)에 있어 여기서 같이 받는다
+          metaUpdate.bloodRingExpBonus = cashData.bloodRingExpBonus ?? 0;
+          metaUpdate.boostRingExpBonus = cashData.boostRingExpBonus ?? 0;
+        }
         if (imageOk) {
           metaUpdate.imageUpdatedAt = Date.now();
           metaUpdate.image = basic.image;
@@ -611,6 +644,21 @@ export default function Home() {
           metaUpdate.epicDungeonBonuses = skillData.epicDungeonBonuses ?? [];
           metaUpdate.treasureBonus = skillData.treasureBonus;
           metaUpdate.treasureBonuses = skillData.treasureBonuses ?? [];
+          metaUpdate.huntExpBonus = skillData.huntExpBonus ?? 0;
+          metaUpdate.huntExpBonuses = skillData.huntExpBonuses ?? [];
+          metaUpdate.linkExpBonus = skillData.linkExpBonus ?? 0;
+          metaUpdate.holySymbolBonus = skillData.holySymbolBonus ?? 0;
+          metaUpdate.solJanusBonus = skillData.solJanusBonus ?? 0;
+        }
+        if (expBonusOk) {
+          metaUpdate.unionRaiderExpBonus = expBonusData.raiderExpBonus;
+          metaUpdate.unionPlaceExpBonus = expBonusData.placementExpBonus ?? 0;
+          metaUpdate.unionArtifactExpBonus = expBonusData.artifactExpBonus ?? 0;
+          metaUpdate.hyperStatExpBonus = expBonusData.hyperStatExpBonus ?? 0;
+          metaUpdate.grandAuthenticExpBonus = expBonusData.grandAuthenticExpBonus ?? 0;
+          metaUpdate.authenticExpBonus = expBonusData.authenticExpBonus ?? 0;
+          metaUpdate.titleExpBonus = expBonusData.titleExpBonus ?? 0;
+          metaUpdate.pendantExpBonus = expBonusData.pendantExpBonus ?? 0;
         }
         handleMetaUpdate(presetIdx, metaUpdate as Partial<CharMeta>);
       }
@@ -767,6 +815,7 @@ export default function Home() {
       {showInfoModal && (
         <CharacterInfoModal
           charName={presetNames[activePreset]}
+          expBonusAuto={activeExpBonusAuto}
           initialInputs={inputs}
           onApply={handleApply}
           onClose={() => setShowInfoModal(false)}

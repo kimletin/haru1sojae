@@ -1,7 +1,7 @@
 'use client';
 
 import { InputValues } from '@/types';
-import { getBase30MinExp, getBase30DayExp, mepoToMeso, getEpicDungeonStage01Exp, getEpicDungeonStage01Price, getEpicDungeonStage12Exp, getEpicDungeonStage12Price, getVipSaunaExp, getVipSaunaPrice, getMonsterParkExp, getVipEfficiency, getMasterLabelPlusExp, getMasterLabelPlusPrice, getLimitTrainingExp, getLimitTrainingPrice, getDoping30Tiers, getJungpenPrice, getJungpenMesoName, JUNGPEN_MEPO_NAME } from '@/lib/calculator';
+import { getBase30MinExp, getBase30DayExp, mepoToMeso, getEpicDungeonStage01Exp, getEpicDungeonStage01Price, getEpicDungeonStage12Exp, getEpicDungeonStage12Price, getVipSaunaExp, getVipSaunaPrice, getMonsterParkExp, getVipEfficiency, getMasterLabelPlusExp, getMasterLabelPlusPrice, getLimitTrainingExp, getLimitTrainingPrice, canLimitTrain, getDoping30Tiers, getJungpenPrice, getJungpenMesoName, JUNGPEN_MEPO_NAME } from '@/lib/calculator';
 import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 
@@ -177,7 +177,10 @@ export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuse
     { name: '몬스터파크(' + parkZone + ') 일요일', ...effRow(getMonsterParkExp(parkZone, '일요일', monsterParkBonus), parkPrice) },
     { name: '몬스터파크(' + parkZone + ') 썬데이', ...effRow(getMonsterParkExp(parkZone, '썬데이', monsterParkBonus), parkPrice) },
     { name: '마스터라벨 성장 플러스',    ...effRow(getMasterLabelPlusExp(inputs), getMasterLabelPlusPrice(inputs)) },
-    { name: '한계 수련', ...effRow(getLimitTrainingExp(inputs), getLimitTrainingPrice(inputs.mesoMarketRate)) },
+    // 쓸 수 있을 때만 단계를 붙인다 — Lv.290 미만이거나 수련 지역 밖이면 값이 '-'라,
+    // 단계를 적어 두면 그 단계가 안 먹는 것처럼 보인다
+    { name: canLimitTrain(inputs) ? `한계 수련 ${inputs.limitTrainingStage}단계` : '한계 수련',
+      ...effRow(getLimitTrainingExp(inputs), getLimitTrainingPrice(inputs.mesoMarketRate)) },
   ];
 
   // 한시 판매 상품 — 상시 BM과 섞여 있으면 "지금 사둘까"와 "늘 쓰는 것"의 판단이 뒤엉켜 표를 나눈다

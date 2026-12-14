@@ -62,6 +62,35 @@ export interface CharMeta {
   epicDungeonBonuses: { name: string; pct: number; icon: string | null }[] | null;
   treasureBonus: number | null;
   treasureBonuses: { name: string; pct: number; icon: string | null }[] | null;
+  /** 보약의 '획득 경험치 n% 증가' 합계 — 추가 경험치 모달의 '보약' 칸을 자동으로 채운다 */
+  huntExpBonus: number | null;
+  huntExpBonuses: { name: string; pct: number; icon: string | null }[] | null;
+  /** 유니온 공격대원 효과의 '경험치 획득량 n% 증가' — 모달의 '제로 유니온' 칸 */
+  unionRaiderExpBonus: number | null;
+  /** 유니온 배치 효과 프리셋 중 '획득 경험치 n% 증가'가 가장 큰 값 — 모달의 '유니온 배치 효과' 칸 */
+  unionPlaceExpBonus: number | null;
+  /** 유니온 아티팩트의 '추가 경험치 획득 n% 증가' — 모달의 '유니온 아티팩트' 칸 */
+  unionArtifactExpBonus: number | null;
+  /** 하이퍼스탯 '획득 경험치' 프리셋 중 최대 — 모달의 '하이퍼스탯' 칸 */
+  hyperStatExpBonus: number | null;
+  /** 링크 스킬 '엘프의 축복'의 경험치 획득량 % — 모달의 '메르 링크' 칸 */
+  linkExpBonus: number | null;
+  /** 홀리 심볼 계열의 경험치 획득량 % — 모달의 '홀리 심볼' 칸 */
+  holySymbolBonus: number | null;
+  /** 솔 야누스의 경험치 획득량 % — 모달의 '솔 야누스' 칸 */
+  solJanusBonus: number | null;
+  /** 그랜드 어센틱 심볼 symbol_exp_rate 합계 — 모달의 '그랜드 어센틱 심볼' 칸 */
+  grandAuthenticExpBonus: number | null;
+  /** 성장 레벨 11 이상 어센틱 심볼 개당 10% 합계 — 모달의 '어센틱 심볼' 칸 */
+  authenticExpBonus: number | null;
+  /** 칭호 프리셋 중 '추가 경험치 +n%' 최대 — 모달의 '칭호' 칸 */
+  titleExpBonus: number | null;
+  /** 정령의 펜던트 'n%의 추가 경험치' — 모달의 '정펜' 칸 (일반 30 / MVP 블랙 60) */
+  pendantExpBonus: number | null;
+  /** 혈맹의 반지 본인 착용분 % — 모달의 '혈반' 칸 (일반 10 / MVP 블랙 20) */
+  bloodRingExpBonus: number | null;
+  /** EXP 부스트 링 % — 모달의 '부스트링' 칸 (일반 15 / MVP 블랙 30) */
+  boostRingExpBonus: number | null;
   skillUpdatedAt: number | null;
   manualExpRate: number | null;
   masterLabelCount: number | null;  // API가 조회한 실제 착용 개수 (입력값과 별개, 표시용)

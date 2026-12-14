@@ -40,8 +40,8 @@ function DetailIcon() {
   );
 }
 
-// 보약(몬스터파크/에픽던전/트레져 보너스)을 아이콘별로 병합 — 예전 InputSummaryCard에서 이동
-type MergedBonus = { name: string; icon?: string | null; mp?: number; ep?: number; tr?: number };
+// 보약(사냥/몬스터파크/에픽던전/트레져 보너스)을 아이콘별로 병합 — 예전 InputSummaryCard에서 이동
+type MergedBonus = { name: string; icon?: string | null; hx?: number; mp?: number; ep?: number; tr?: number };
 function mergeBonuses(meta: CharMeta | null): MergedBonus[] {
   const map = new Map<string, MergedBonus>();
   for (const b of meta?.monsterParkBonuses ?? []) map.set(b.name, { name: b.name, icon: b.icon, mp: b.pct });
@@ -52,6 +52,10 @@ function mergeBonuses(meta: CharMeta | null): MergedBonus[] {
   for (const b of meta?.treasureBonuses ?? []) {
     const ex = map.get(b.name);
     if (ex) ex.tr = b.pct; else map.set(b.name, { name: b.name, icon: b.icon, tr: b.pct });
+  }
+  for (const b of meta?.huntExpBonuses ?? []) {
+    const ex = map.get(b.name);
+    if (ex) ex.hx = b.pct; else map.set(b.name, { name: b.name, icon: b.icon, hx: b.pct });
   }
   return Array.from(map.values());
 }
@@ -166,6 +170,7 @@ export default function CharacterCard({ name, level, meta, isEmpty, history, ran
                           key={b.name}
                           tip={<>
                             <div className="text-orange-200 font-semibold mb-0.5">{b.name}</div>
+                            {b.hx != null && <div className="text-gray-200">사냥 획득 경험치 <span className="text-orange-300">+{b.hx}%</span></div>}
                             {b.mp != null && <div className="text-gray-200">몬스터파크 추가 경험치 <span className="text-orange-300">+{b.mp}%</span></div>}
                             {b.ep != null && <div className="text-gray-200">에픽 던전 기본 보상 <span className="text-orange-300">+{b.ep}%</span></div>}
                             {b.tr != null && <div className="text-gray-200">트레져 헌터 추가 경험치 <span className="text-orange-300">+{b.tr}%</span></div>}
