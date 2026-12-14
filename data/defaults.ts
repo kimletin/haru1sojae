@@ -16,6 +16,7 @@ export const DEFAULT_INPUTS: InputValues = {
   booster30min: 3,
   booster1day: 6,
   expBonus: 500,
+  expDoping: {},
   masterLabelCount: 0,
   masterLabelCost: 0,
   price50: 100_000,
@@ -31,6 +32,7 @@ export const DEFAULT_INPUTS: InputValues = {
   jungpenDays: 90,
   epicDungeonZone: '하이마운틴',
   monsterParkZone: '세르니움',
+  limitTrainingStage: 7,
   boosterRate: 0.5,
 };
 

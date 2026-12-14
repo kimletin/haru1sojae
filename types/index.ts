@@ -19,10 +19,13 @@ export interface InputValues {
   boosterMonsterLevel: number;  // 부스터 몹 경험치 기준 레벨
   booster30min: number;         // 황금태엽/VIP/헥사 부스터 (30분 내)
   booster1day: number;          // 황금태엽/VIP/헥사 부스터 (1일 평균)
-  /** 추가 경험치 획득량 (%) — 부스터류 BM 아이템(모멘텀 패스 구성품 · 수상한 돋보기)의 효율 계산에 쓰던 값.
-   *  해당 상품들이 2026-11-18 판매 종료되면서 지금은 어떤 계산에도 쓰이지 않아 입력칸을 비활성화해 뒀다.
-   *  부스터류 상품이 다시 나오면 getExpBonusMult()를 되살려 연결한다(커밋 이력 참고). */
+  /** 추가 경험치 획득량 (%). 한계 수련 배율이 '기본 + 아이템·버프 증가분'에 곱해져서 다시 쓰인다.
+   *  부스터류 BM 아이템(모멘텀 패스 · 수상한 돋보기)이 2026-11-18 판매 종료돼 한동안 쓰는 데가
+   *  없었다 — 그 상품이 다시 나오면 getVipBoosterExp에도 getExpBonusMult를 걸면 된다. */
   expBonus: number;
+  /** 추가 경험치 획득량을 어떻게 만들었는지 (data/expDoping.ts의 key → 체크는 0/1, 나머지는 적은 숫자).
+   *  expBonus는 이 선택의 합계지만, 모달을 안 쓰고 직접 적을 수도 있어 둘을 따로 들고 있는다. */
+  expDoping: Record<string, number>;
   masterLabelCount: number;     // 마스터라벨 부위 수 (0~5, 성장 플러스 배율 결정). 추가 시 실착값으로 채우고 이후엔 사용자가 직접 관리
   masterLabelCost: number;      // 성장 플러스 가격에 함께 얹을 마스터라벨 값 (메소, 선택 입력). 0이면 성장 플러스 값만 계산
   price50: number;              // 추가경험치 50% 가격
@@ -38,6 +41,10 @@ export interface InputValues {
   jungpenDays: 30 | 90;         // 정펜 기간 선택. 90일이면 가격을 1/3로 환산해 30일 기준으로 맞춘다
   epicDungeonZone: EpicDungeonZone;
   monsterParkZone: string;      // 선택된 몬스터파크 지역
+  /** 한계 수련 단계 (1~7). 단계가 높을수록 최종 데미지가 깎이는 대신 사냥 경험치 배율이 오른다.
+   *  최종 데미지 감소는 '같은 마릿수를 잡는 데 걸리는 시간'만 늘리고 경험치 총량은 그대로라
+   *  시간 축이 없는 이 계산기에는 들어가지 않는다 — 표에서는 늘 7단계가 제일 좋게 나온다. */
+  limitTrainingStage: number;
   boosterRate: number;          // 보약
 }
 
