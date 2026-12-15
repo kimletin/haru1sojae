@@ -120,7 +120,7 @@ export default function ExpBonusModal({ selection, auto, onApply, onClose }: Pro
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4">
       <div
         className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl p-5 w-full max-w-[560px] max-h-[88vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
