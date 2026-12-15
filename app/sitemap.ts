@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     route('', 1.0, 'weekly'),        // 홈
     route('/table', 0.9, 'weekly'),  // 효율표
-    route('/cont', 0.8, 'weekly'),   // 경험치 콘텐츠
+    route('/sim', 0.8, 'weekly'),    // 경험치 시뮬레이터
     route('/exp', 0.8, 'monthly'),   // 경험치 정보
     route('/hunt', 0.8, 'weekly'),   // 사냥터
     route('/info', 0.6, 'weekly'),   // 정보 센터

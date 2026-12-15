@@ -4,8 +4,8 @@ import PageClient from './PageClient';
 import { routeTitle, ROUTE_DESCRIPTIONS } from '@/data/routeMeta';
 import { CONTENT_KEYS } from '@/data/contentMenu';
 
-// 탭 주소. '이벤트/컨텐츠'(cont)만 하위 경로 /cont/<메뉴 키>를 추가로 허용한다.
-const TAB_SLUGS = ['table', 'cont', 'exp', 'hunt', 'info', 'privacy'];
+// 탭 주소. '시뮬레이터'(sim)만 하위 경로 /sim/<메뉴 키>를 추가로 허용한다.
+const TAB_SLUGS = ['table', 'sim', 'exp', 'hunt', 'info', 'privacy'];
 
 /** 서버에서 주소의 유효성을 본다. 없는 주소는 진짜 404(HTTP 404 + app/not-found.tsx)로 보낸다.
  *  ⚠️ 예전엔 모든 경로가 200을 반환하고 PageClient가 404 화면을 그렸다. 그러면 크롤러는
@@ -17,11 +17,11 @@ function isValidRoute(slug?: string[]): boolean {
   if (!slug || slug.length === 0) return true;         // 홈
   if (!TAB_SLUGS.includes(slug[0])) return false;
   if (slug.length === 1) return true;
-  if (slug.length === 2 && slug[0] === 'cont') return CONTENT_KEYS.includes(slug[1]);
+  if (slug.length === 2 && slug[0] === 'sim') return CONTENT_KEYS.includes(slug[1]);
   return false;
 }
 
-/** 유효한 주소 13개를 빌드 때 전부 미리 만든다 — 홈 1 + 탭 6 + /cont/<키> 6.
+/** 유효한 주소 13개를 빌드 때 전부 미리 만든다 — 홈 1 + 탭 6 + /sim/<키> 6.
  *
  *  ⚠️ 왜 하나
  *     PageClient가 mount 전까지 빈 <div> 하나만 반환하므로(그 파일의 `if (!mounted)` 참고),
@@ -34,8 +34,8 @@ function isValidRoute(slug?: string[]): boolean {
 export function generateStaticParams() {
   return [
     { slug: [] },                                       // 홈
-    ...TAB_SLUGS.map(tab => ({ slug: [tab] })),         // /table · /cont · /exp · /hunt · /info · /privacy
-    ...CONTENT_KEYS.map(key => ({ slug: ['cont', key] })), // /cont/<메뉴 키>
+    ...TAB_SLUGS.map(tab => ({ slug: [tab] })),         // /table · /sim · /exp · /hunt · /info · /privacy
+    ...CONTENT_KEYS.map(key => ({ slug: ['sim', key] })), // /sim/<메뉴 키>
   ];
 }
 
@@ -50,7 +50,7 @@ export async function generateMetadata(
 ): Promise<Metadata> {
   const { slug } = await params;
   const key = slug?.[0];
-  // /cont/<키>처럼 하위 경로도 각각 고유 주소라 그대로 canonical로 쓴다
+  // /sim/<키>처럼 하위 경로도 각각 고유 주소라 그대로 canonical로 쓴다
   const path = slug?.length ? '/' + slug.join('/') : '/';
 
   const title = routeTitle(key);

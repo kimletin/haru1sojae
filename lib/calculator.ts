@@ -8,7 +8,7 @@ import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 // 한계 수련의 '수련 가능 지역'을 레벨에서 구하는 데 쓴다
 import { getDefaultHunting } from '@/data/huntingGrounds';
 import { HAIMOUNTAIN, ANGLER_COMPANY, NIGHTMARE_SANCTUARY, AURUM_REGIS, DUNGEON_METACOIN } from '@/data/epicDungeon';
-// 부스터 배수의 단일 출처 — 같은 값을 cont 탭의 '부스터 환산'도 쓴다
+// 부스터 배수의 단일 출처 — 같은 값을 시뮬레이터 탭의 '부스터 환산'도 쓴다
 import { BOOSTER_SPAWN_COUNT, VIP_BOOSTER_MOB_RATE } from '@/data/boosterItems';
 
 import type { InputValues, EfficiencyItem, EpicDungeonZone, SundayType, MobGroup } from '@/types';

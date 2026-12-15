@@ -33,7 +33,11 @@
 
 - **dev 서버나 preview 도구를 직접 띄우지 않는다.** 사용자가 자기 dev 서버를 띄워 두고 작업한다.
 - **node 프로세스를 전체 종료하지 않는다.** 특히 `taskkill /IM node.exe` 류는 사용자 dev 서버까지 죽이므로 절대 금지.
-- 변경 검증은 `npx tsc --noEmit`(또는 `npm run build`)로 끝낸다. 화면 확인이 필요하면 사용자에게 맡기고 말로 설명한다.
+- 변경 검증은 **수정할 때마다 `npx tsc --noEmit`(2초)만** 돌린다. 화면 확인이 필요하면 사용자에게 맡기고 말로 설명한다.
+- `npm run build`(8초)는 **연관된 작업을 한 묶음 끝냈을 때와 커밋 직전**에만 돌린다. 매 수정마다 돌리지 않는다.
+  - 다만 아래는 타입 검사로 안 걸리니 그 자리에서 빌드한다: **새 파일·새 주소(라우트)·서버/클라이언트 경계 변경·next.config 변경**.
+- 숫자가 맞는지는 빌드로 안 걸린다. 계산을 고쳤으면 스크래치패드에 `.mts`를 써서 `npx tsx --tsconfig tsconfig.json <파일>`로 직접 재 본다.
+  - 자산·레벨 표를 건드렸으면 `npx tsx scripts/verify-assets.mts` · `scripts/verify-levels.mts`도 돌린다.
 
 ## 기술 스택
 
