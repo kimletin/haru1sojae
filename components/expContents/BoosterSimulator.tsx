@@ -129,9 +129,9 @@ export default function BoosterSimulator({ item, charLevel, monsterLevel, hasCha
             <span className="text-sm text-gray-500 dark:text-zinc-400 shrink-0">버닝</span>
             <button
               onClick={() => setSimBeyond(v => !v)}
-              disabled={parseInt(simLevel) > BEYOND_MAX_LEVEL}
+              disabled={parseInt(simLevel) >= BEYOND_MAX_LEVEL}
               className={'px-2 py-0 h-[24px] text-[12px] font-medium rounded border-2 transition-colors ' +
-                (parseInt(simLevel) > BEYOND_MAX_LEVEL
+                (parseInt(simLevel) >= BEYOND_MAX_LEVEL
                   ? 'opacity-40 cursor-not-allowed bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400'
                   : 'cursor-pointer ' + (simBeyond
                     ? 'bg-orange-500 border-orange-500 text-white'

@@ -5,7 +5,7 @@ import { assetSlug } from '@/lib/assetSlug';
 import { epicZoneShortLabel } from '@/data/epicDungeonZones';
 import ExpBonusModal from '@/components/character/ExpBonusModal';
 import { DOPING_DEFAULTS, sumExpDoping, mergeDoping, pickStoredDoping, type ExpBonusAuto } from '@/data/expDoping';
-import { LIMIT_TRAINING_STAGES, LIMIT_TRAINING_MAX_STAGE, RUNE_STAGES } from '@/lib/calculator';
+import { LIMIT_TRAINING_STAGES, LIMIT_TRAINING_MAX_STAGE } from '@/lib/calculator';
 import type { InputValues } from '@/types';
 import { DEFAULT_INPUTS, RESET_KEEP_KEYS } from '@/data/defaults';
 import { EPIC_DUNGEON_ZONES, getEpicDungeonZone } from '@/data/epicDungeonZones';
@@ -85,17 +85,24 @@ function NumField({ label, value, onChange, unit = '메소', max = 9_999_999_999
   );
 }
 
+/** 스테퍼 행(일 평균 재획 · 부스터)의 주황 수치를 '추가 경험치 %'와 같은 세로선에서 끝내려고 당기는 값.
+ *
+ *  두 행은 값 뒤에 붙는 것이 다르다 — 스테퍼는 [gap 2][▲][gap 2][▼](lg 44px · 모바일 52px),
+ *  추가 경험치는 [gap 8][수정 버튼](lg 50px · 모바일 58px). '수정'은 ▲▼ 합친 폭이라
+ *  양쪽 다 6px 모자라, 그만큼 오른쪽 여백을 준다.
+ *  ⚠️ '수정' 버튼 폭이나 ▲▼ 크기를 바꾸면 이 값도 다시 계산해야 한다. */
+const STEPPER_VALUE_PULL = 'mr-1.5';
+
 // 개수 입력 (라벨 + ▲▼ 버튼, 일 평균 재획과 동일한 형태)
 function StepperField({ label, icon, value, onChange, min = 0, max = 99, unit = '개' }: {
   label: string; icon?: string; value: number; onChange: (v: number) => void; min?: number; max?: number; unit?: string;
 }) {
-  const stepBtn = 'w-6 h-6 lg:w-5 lg:h-5 flex items-center justify-center text-xs lg:text-[10px] text-gray-500 dark:text-zinc-400 hover:text-orange-500 cursor-pointer border border-gray-300 dark:border-zinc-600 rounded hover:border-orange-400';
   return (
     <div className="flex items-center gap-2 py-0.5">
       {icon && <img src={`/icons/${assetSlug(icon)}.png`} alt="" className="w-6 h-6 lg:w-5 lg:h-5 shrink-0 object-contain" />}
       <label className="text-[13px] lg:text-xs whitespace-nowrap flex-1 text-gray-700 dark:text-zinc-300">{label}</label>
       <div className="flex items-center gap-0.5">
-        <span className="text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300">{value}{unit}</span>
+        <span className={`text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300 ${STEPPER_VALUE_PULL}`}>{value}{unit}</span>
         <button onClick={() => onChange(Math.min(max, value + 1))} className={stepBtn}>▲</button>
         <button onClick={() => onChange(Math.max(min, value - 1))} className={stepBtn}>▼</button>
       </div>
@@ -105,14 +112,29 @@ function StepperField({ label, icon, value, onChange, min = 0, max = 99, unit = 
 
 const sectionLabel = 'text-xs text-orange-500 dark:text-orange-400 font-bold mb-1';
 
-/** 모달 안 토글 버튼(30일/90일 정펜 · 도핑 선택 · 룬) 공용 사양.
- *  라벨 길이가 제각각이라('없음' vs '30일 정펜') 최소 너비를 줘야 폭이 들쭉날쭉하지 않다. */
+/** % 입력칸(룬 추가 경험치 · 사냥터 버닝) 폭 — 메소 금액칸(130/120px)만큼 넓을 이유가 없다.
+ *  세 자리가 보통이고 네 자리를 적어도 들어간다 — 안쪽에서 테두리 4px · 좌우 패딩 5.6px ·
+ *  단위('%') 자리 22.5px(pr-6)를 빼면 lg에서 글자 자리가 32px 남는데 네 자리가 약 27px다. */
+const PCT_FIELD_WIDTH = 'w-[64px]';
+
+/** 모달 안 작은 버튼(30일/90일 정펜 · 추가 경험치 '수정') 공용 사양 — 색·높이·모서리만 정한다.
+ *  ⚠️ 가로 폭(min-w·px)은 여기 두지 않는다. 나란히 선 토글은 폭이 같아야 해서 호출하는 쪽에서
+ *     min-w와 패딩을 붙이고, '수정'은 ▲▼ 합친 폭에 맞춘 고정 폭을 받는다 — 여기에 px-2가
+ *     남아 있으면 글자+패딩이 그 폭보다 커져서(flex 항목의 자동 최소 크기) 도로 벌어진다. */
 function toggleBtn(active: boolean): string {
-  return 'min-w-[68px] px-2 h-[24px] text-[12px] lg:text-[11px] font-medium rounded border-2 transition-colors cursor-pointer '
+  return 'h-[24px] text-[12px] lg:text-[11px] font-medium rounded border-2 transition-colors cursor-pointer '
     + (active
       ? 'bg-orange-500 border-orange-500 text-white'
       : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400 hover:border-orange-400');
 }
+
+/** ▲▼ 스테퍼 버튼 — 테두리·배경·글자색을 위 toggleBtn(꺼짐 상태)과 같은 양식으로 맞춘다.
+ *  ⚠️ toggleBtn을 그대로 쓰지 않는 이유는 정사각이라서다 — 그쪽의 px-2·h-[24px]와
+ *     여기 w-6 h-6 lg:w-5 lg:h-5가 같은 속성이라 Tailwind에서 어느 쪽이 이길지 순서에 달린다.
+ *  글자에 주황 호버가 더 붙는 것만 다르다(눌러서 값이 변하는 버튼이라 남겨 둔다). */
+const stepBtn = 'w-6 h-6 lg:w-5 lg:h-5 flex items-center justify-center text-xs lg:text-[10px] font-medium '
+  + 'rounded border-2 border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 '
+  + 'text-gray-600 dark:text-zinc-400 hover:border-orange-400 hover:text-orange-500 transition-colors cursor-pointer';
 
 /** 스크롤 영역 안에서 선택된 버튼을 세로 가운데로 당긴다.
  *  네이티브 scrollIntoView는 모달 자체의 스크롤까지 건드려서 쓰지 않는다. */
@@ -274,7 +296,7 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
                   <button
                     key={days}
                     onClick={() => set('jungpenDays', days)}
-                    className={toggleBtn((d.jungpenDays ?? 30) === days)}
+                    className={'min-w-[68px] px-2 ' + toggleBtn((d.jungpenDays ?? 30) === days)}
                   >
                     {days}일 정펜
                   </button>
@@ -292,33 +314,38 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
               <img src={`/icons/${assetSlug('소재비')}.png`} alt="" className="w-6 h-6 lg:w-5 lg:h-5 shrink-0 object-contain" />
               <label className="text-[13px] lg:text-xs whitespace-nowrap flex-1 text-gray-700 dark:text-zinc-300">일 평균 재획</label>
               <div className="flex items-center gap-0.5">
-                <span className="text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300">{toTimeStr(d.dailySessions)}</span>
+                <span className={`text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300 ${STEPPER_VALUE_PULL}`}>{toTimeStr(d.dailySessions)}</span>
                 <button
                   onClick={() => set('dailySessions', Math.min(48, d.dailySessions + 1))}
-                  className="w-6 h-6 lg:w-5 lg:h-5 flex items-center justify-center text-xs lg:text-[10px] text-gray-500 dark:text-zinc-400 hover:text-orange-500 cursor-pointer border border-gray-300 dark:border-zinc-600 rounded hover:border-orange-400"
+                  className={stepBtn}
                 >▲</button>
                 <button
                   onClick={() => set('dailySessions', Math.max(0, d.dailySessions - 1))}
-                  className="w-6 h-6 lg:w-5 lg:h-5 flex items-center justify-center text-xs lg:text-[10px] text-gray-500 dark:text-zinc-400 hover:text-orange-500 cursor-pointer border border-gray-300 dark:border-zinc-600 rounded hover:border-orange-400"
+                  className={stepBtn}
                 >▼</button>
               </div>
             </div>
           </div>
 
           {/* 추가 경험치 획득량 — 한계 수련 배율이 이 값까지 포함해 곱해진다.
-              입력칸 없이 [도핑 선택]에서만 정한다 — 항목마다 %가 정해져 있어 직접 적을 이유가
+              입력칸 없이 [수정] 버튼이 여는 이중 모달에서만 정한다 — 항목마다 %가 정해져 있어 직접 적을 이유가
               없고, 직접 적게 두면 API가 읽어 온 값과 엇갈렸을 때 어느 쪽이 맞는지 알 수 없다. */}
           <div className="border-b border-gray-100 dark:border-zinc-700 mb-2 pb-2">
             <div className="flex items-center gap-2 py-0.5">
-              <img src={`/icons/${assetSlug('추가 경험치 50%')}.png`} alt="" className="w-5 h-5 shrink-0 object-contain" />
+              <img src={`/icons/${assetSlug('추가 경험치')}.png`} alt="" className="w-5 h-5 shrink-0 object-contain" />
               <span className="flex-1 min-w-0 text-[13px] lg:text-xs whitespace-nowrap text-gray-700 dark:text-zinc-300">추가 경험치</span>
               <span className="text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300">
                 {d.expBonus.toLocaleString('ko-KR')}%
               </span>
+              {/* 폭은 ▲▼ 두 버튼을 합친 크기와 같게 맞춘다 — w-6+gap-0.5+w-6 = 3.125rem,
+                  lg는 w-5+gap-0.5+w-5 = 2.625rem.
+                  ⚠️ px로 적으면 안 된다 — html이 font-size:15px이라 1rem이 15px다. 16px로 환산해
+                     42px이라 적었다가 2.6px 넓어 어긋났다. 버튼 쪽도 간격과 같은 rem으로 센다.
+                  ⚠️ 이 값을 바꾸면 스테퍼 수치를 당기는 STEPPER_VALUE_PULL도 다시 계산해야 한다. */}
               <button
                 onClick={() => setShowDoping(true)}
-                className={'shrink-0 ' + toggleBtn(false)}
-              >도핑 선택</button>
+                className={'shrink-0 w-[3.125rem] lg:w-[2.625rem] ' + toggleBtn(false)}
+              >수정</button>
             </div>
           </div>
 
@@ -337,22 +364,15 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
 
             {/* 룬 — 부스터를 어떤 룬 상태에서 쓰는지. 부스터 경험치는 받는 경험치 자체라
                 그때 걸려 있는 보너스 전부에 비례한다(getBoosterExpMult).
-                ⚠️ 추가 경험치와 따로 두는 이유는 한계 수련이 룬 배율을 안 받기 때문이다. */}
+                ⚠️ 추가 경험치와 따로 두는 이유는 한계 수련이 룬 배율을 안 받기 때문이다.
+                ⚠️ 없음/일반/축복 버튼이 아니라 수치로 받는다 — 이벤트로 룬 경험치가 늘어나는
+                   기간이 있어 고정 단계로는 그때 값을 적을 수 없다(사냥터 버닝과 같은 이유). */}
             <div className="flex items-center gap-1 mt-2 mb-1">
               <span className="text-xs text-orange-500 dark:text-orange-400 font-bold">부스터 사용 조건</span>
-              <TooltipIcon text={<>부스터를 어느 조건에서 사용할 것인지 선택하세요<br />한계 수련 배율에는 포함되지 않습니다</>} />
+              <TooltipIcon text={<>부스터 사용 시 룬 추가 경험치를 입력하세요</>} />
             </div>
-            <div className="flex items-center justify-end py-0.5 pl-7">
-              <div className="flex gap-1">
-                {RUNE_STAGES.map((r, i) => (
-                  <button
-                    key={r.label}
-                    onClick={() => set('runeStage', i)}
-                    className={toggleBtn(d.runeStage === i)}
-                  >{r.label}</button>
-                ))}
-              </div>
-            </div>
+            <NumField label="룬 추가 경험치" icon="룬" unit="%" max={9999} width={PCT_FIELD_WIDTH}
+              value={d.runePct} onChange={v => set('runePct', v)} />
           </div>
 
           <div className="border-t border-gray-100 dark:border-zinc-700 mt-2 pt-2">
@@ -495,7 +515,7 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
                 ⚠️ 추가 경험치와 다른 칸이다 — 버닝은 부스터 경험치에만 더해지고
                    한계 수련 배율에는 안 들어간다(getBoosterBonusPct 참고). */}
             <div className="border-t border-gray-100 dark:border-zinc-700 mt-2 pt-1">
-              <NumField label="사냥터 버닝" icon="사냥터 버닝" unit="%" max={9999} width="w-[80px]"
+              <NumField label="사냥터 버닝" icon="사냥터 버닝" unit="%" max={9999} width={PCT_FIELD_WIDTH}
                 value={d.burningPct} onChange={v => set('burningPct', v)} />
             </div>
           </div>

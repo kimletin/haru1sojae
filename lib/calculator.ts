@@ -8,7 +8,7 @@ import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 // 한계 수련의 '수련 가능 지역'을 레벨에서 구하는 데 쓴다
 import { getDefaultHunting } from '@/data/huntingGrounds';
 import { HAIMOUNTAIN, ANGLER_COMPANY, NIGHTMARE_SANCTUARY, AURUM_REGIS, DUNGEON_METACOIN } from '@/data/epicDungeon';
-// 부스터 배수의 단일 출처 — 같은 값을 cont 탭의 '부스터 환산'도 쓴다
+// 부스터 배수의 단일 출처 — 같은 값을 시뮬레이터 탭의 '부스터 환산'도 쓴다
 import { BOOSTER_SPAWN_COUNT, VIP_BOOSTER_MOB_RATE } from '@/data/boosterItems';
 
 import type { InputValues, EfficiencyItem, EpicDungeonZone, SundayType, MobGroup } from '@/types';
@@ -139,18 +139,6 @@ export function getExpBonusMult(inputs: InputValues): number {
   return 1 + (inputs.expBonus ?? 0) / 100;
 }
 
-/** 룬 단계별 추가 경험치 % — index가 runeStage(0=없음 / 1=일반 / 2=축복) */
-export const RUNE_STAGES = [
-  { label: '없음',     pct: 0 },
-  { label: '일반 룬',   pct: 100 },
-  { label: '축복의 룬', pct: 200 },
-] as const;
-
-/** 고른 룬의 % */
-export function getRunePct(inputs: InputValues): number {
-  return RUNE_STAGES[inputs.runeStage]?.pct ?? 0;
-}
-
 /** 부스터 경험치에 쓰는 배율 — 추가 경험치 + 룬 + 버닝. 셋 다 덧셈이다.
  *
  *  부스터는 도핑 항목들과 셈이 다르다. 도핑은 '이걸 더 켜면 얼마가 더 들어오나'라
@@ -164,9 +152,11 @@ export function getBoosterExpMult(inputs: InputValues): number {
 }
 
 /** 부스터가 받는 보너스 합(%) — 추가 경험치 + 룬 + 버닝.
- *  셋 다 덧셈이라 화면에는 합계 하나만 보여 주면 된다(표·시뮬레이터의 입력칸이 이 값이다). */
+ *  셋 다 덧셈이라 화면에는 합계 하나만 보여 주면 된다(표·시뮬레이터의 입력칸이 이 값이다).
+ *  ⚠️ 룬은 단계(없음/일반/축복) 대신 %를 직접 받는다 — 이벤트로 룬 경험치가 늘어나는 때가 있어
+ *     고정 표를 두면 그 기간에 틀린 값이 된다(2026-12-15에 버튼 3개에서 바꿨다). */
 export function getBoosterBonusPct(inputs: InputValues): number {
-  return (inputs.expBonus ?? 0) + getRunePct(inputs) + (inputs.burningPct ?? 0);
+  return (inputs.expBonus ?? 0) + (inputs.runePct ?? 0) + (inputs.burningPct ?? 0);
 }
 
 /** 보너스 합(%) → 배율. 캐릭터 없이 숫자만으로 계산할 때 쓴다
@@ -346,6 +336,31 @@ export function getSuperExpCouponExp(charLevel: number): number {
 // ⚠️ getExpBonusMult는 한계 수련이 쓰게 되면서 되살렸다. 부스터류 상품이 다시 나오면
 //    getVipBoosterExp를 복원하고 거기에도 같은 배율을 걸면 된다.
 
+/** 챌린저스 EXP 패스 — 넥슨캐시 19,800원. 한시 판매(이벤트 BM).
+ *  구성품: 블루베리 농장 입장권 23 · VIP 사우나 이용권(30분) 10 · 상급 EXP 교환권 5,000 */
+const CHALLENGERS_PASS = {
+  cash: 19_800,
+  blueberry: 23,
+  /** 이용권이 30분짜리라 1시간 기준인 getVipSaunaExp의 절반을 센다 */
+  saunaHalfHour: 10,
+  superCoupon: 5_000,
+} as const;
+
+/** 챌린저스 EXP 패스 총 경험치 — 구성품 셋을 합친다.
+ *  셋 다 캐릭터 레벨로 정해지는 값이라 레벨이 오르면 패스 가치도 같이 오른다. */
+export function getChallengersPassExp(inputs: InputValues): number {
+  return (
+    getBlueberryExp(inputs.charLevel) * CHALLENGERS_PASS.blueberry +
+    getVipSaunaExp(inputs.charLevel) / 2 * CHALLENGERS_PASS.saunaHalfHour +
+    getSuperExpCouponExp(inputs.charLevel) * CHALLENGERS_PASS.superCoupon
+  );
+}
+
+/** 챌린저스 EXP 패스 메소 가격 (넥슨캐시 → 물통 시세로 환산) */
+export function getChallengersPassPrice(waterBottleRate: number): number {
+  return cashToMeso(CHALLENGERS_PASS.cash, waterBottleRate);
+}
+
 /** 마스터라벨 성장 플러스 — 넥슨캐시 40,000원. 90일간 추가 경험치.
  *  계산은 30일 도핑과 동일한 공식에 기간만 90일을 적용한다. */
 const MASTER_LABEL_PLUS_CASH = 40_000;
@@ -485,6 +500,9 @@ export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0):
     // 못 쓰는 상태면 exp가 0이라 ratio도 0 → 순위 대신 '-'가 붙고 맨 아래로 간다.
     item(canLimitTrain(inputs) ? `한계 수련 ${inputs.limitTrainingStage}단계` : '한계 수련',
          'BM', getLimitTrainingExp(inputs), getLimitTrainingPrice(mesoMarketRate)),
+    // 한시 판매분도 같은 'BM'으로 둔다 — 효율표만 표를 나눠 놓았고 순위는 한 줄로 비교한다
+    // (VIP 사우나도 이벤트 BM 표에 있으면서 여기서는 'BM'이다)
+    item('챌린저스 EXP 패스', 'BM', getChallengersPassExp(inputs), getChallengersPassPrice(inputs.waterBottleRate)),
   ];
 
   return items.sort((a, b) => b.ratio - a.ratio);

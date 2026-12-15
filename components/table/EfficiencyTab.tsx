@@ -1,7 +1,7 @@
 'use client';
 
 import { InputValues } from '@/types';
-import { getBase30MinExp, getBase30DayExp, mepoToMeso, getEpicDungeonStage01Exp, getEpicDungeonStage01Price, getEpicDungeonStage12Exp, getEpicDungeonStage12Price, getVipSaunaExp, getVipSaunaPrice, getMonsterParkExp, getVipEfficiency, getMasterLabelPlusExp, getMasterLabelPlusPrice, getLimitTrainingExp, getLimitTrainingPrice, canLimitTrain, getDoping30Tiers, getJungpenPrice, getJungpenMesoName, JUNGPEN_MEPO_NAME } from '@/lib/calculator';
+import { getBase30MinExp, getBase30DayExp, mepoToMeso, getEpicDungeonStage01Exp, getEpicDungeonStage01Price, getEpicDungeonStage12Exp, getEpicDungeonStage12Price, getVipSaunaExp, getVipSaunaPrice, getChallengersPassExp, getChallengersPassPrice, getMonsterParkExp, getVipEfficiency, getMasterLabelPlusExp, getMasterLabelPlusPrice, getLimitTrainingExp, getLimitTrainingPrice, canLimitTrain, getDoping30Tiers, getJungpenPrice, getJungpenMesoName, JUNGPEN_MEPO_NAME } from '@/lib/calculator';
 import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 
@@ -23,6 +23,8 @@ interface TableRow {
   isEvent?: boolean;
   /** 캐릭터 레벨이 모자라 아직 못 쓰는 항목. 흐리게 + 전 열을 '-'로 표시한다. */
   locked?: boolean;
+  /** 이름 옆 '?' 설명. 계산 기준이 다른 항목에만 단다. */
+  tip?: string;
 }
 
 // 표 제목 우측의 '?' — 계산 기준 툴팁. 제목과 같은 줄에 인라인으로 두고 한글 제목의 시각 중심에 맞춰 1px 올린다
@@ -42,6 +44,12 @@ const BM_TIP = (
     <div className="text-gray-200 mb-1.5">보너스 보상의 <span className="text-orange-300">세라자르 주화 4개</span>가 반영되어, 주화 가치만큼 비용에서 차감해 계산해요.</div>
     <div className={TIP_TITLE}>마스터라벨 성장 플러스</div>
     <div className="text-gray-200">입력한 마라벨 비용은 마스터라벨 <span className="text-orange-300">190일</span>·성장 플러스 <span className="text-orange-300">90일</span>의 기간 차이를 반영해 <span className="text-orange-300">90/190(약 47%)</span>만 가격에 합산돼요.</div>
+  </>
+);
+const EVENT_BM_TIP = (
+  <>
+    <div className={TIP_TITLE}>챌린저스 EXP 패스</div>
+    <div className="text-gray-200"><span className="text-orange-300">현재 레벨</span> 기준이기 때문에 패스 이용 중 레벨업 시 효율이 달라질 수 있어요.</div>
   </>
 );
 function EffTable({ title, rows, color = 'green', headerExtra, parkBonuses }: {
@@ -97,6 +105,7 @@ function EffTable({ title, rows, color = 'green', headerExtra, parkBonuses }: {
               <td className="px-2 py-1.5 text-center text-gray-700 dark:text-zinc-300">
                 <span className="inline-flex items-center justify-center gap-0.5 flex-wrap">
                   <ItemName name={row.name} parkBonuses={parkBonuses} />
+                  {row.tip && <HelpMark>{row.tip}</HelpMark>}
                   {row.isEvent && <span className="text-xs font-medium bg-amber-400 text-white px-1.5 py-0.5 rounded-full">E</span>}
                 </span>
               </td>
@@ -187,6 +196,10 @@ export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuse
   // (2026-11-18 판매 종료: 프리미엄/프라임 모멘텀 패스 · 수상한 돋보기 · 탐정예티의 수상한 돋보기)
   const eventBmRows: TableRow[] = [
     { name: 'VIP 사우나',            ...effRow(vipExp, getVipSaunaPrice(inputs.mesoMarketRate)) },
+    // 여러 번에 걸쳐 쓰는 상품이라 '지금 레벨' 스냅숏이 흔들린다 — 구성품이 전부 캐릭터 레벨로
+    // 값이 정해지고, 특히 블루베리는 Lv.270에서 1장당 경험치가 1.69배로 뛴다.
+    // 쓰는 중 레벨이 오르면 실제 획득량은 여기 적힌 값보다 커진다(최소값인 셈).
+    { name: '챌린저스 EXP 패스',      ...effRow(getChallengersPassExp(inputs), getChallengersPassPrice(inputs.waterBottleRate)) },
   ];
 
   return (
@@ -198,7 +211,7 @@ export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuse
 
       <EffTable title="경험치 BM" rows={bmRows} color="orange" parkBonuses={parkBonuses} headerExtra={<HelpMark>{BM_TIP}</HelpMark>} />
 
-      <EffTable title="이벤트 BM" rows={eventBmRows} color="orange" />
+      <EffTable title="이벤트 BM" rows={eventBmRows} color="orange" headerExtra={<HelpMark>{EVENT_BM_TIP}</HelpMark>} />
     </div>
   );
 }

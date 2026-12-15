@@ -35,15 +35,18 @@ export interface LevelExpData {
 //    새 값을 넣을 때는 Number(적은값).toString()이 적은 값과 같은지 한번 확인한다.
 
 /** MIN_LEVEL 바로 아래(259)의 필요 경험치 — increase[260]의 시드로만 쓴다.
- *  기존 표의 increase[260] = 2에서 역산했다. */
-const REQUIRED_BELOW_MIN = 577_306_661_354;
+ *  인게임 실측값이다(2026-12-16, 260은 259의 7.1142배 = +611.42%).
+ *  예전엔 표의 증가율(+200%)에서 역산한 577,306,661,354를 썼는데 실측과 달라 바꿨다. */
+const REQUIRED_BELOW_MIN = 243_444_353_353;
+/** 259레벨의 경험치통 — 성장의 비약 (200~259)가 이 값을 그대로 준다(data/growthPotion.ts) */
+export const EXP_BUCKET_259 = REQUIRED_BELOW_MIN;
 
 /** MIN_LEVEL 바로 아래(259)까지의 누적 — 1레벨부터 더한 값이다.
- *  예전 표의 cumulative[260] - required[260]에서 역산했다.
+ *  260레벨(0%)까지 오르는 데 드는 누적 경험치 — 외부 자료 값(2026-12-16). 예전엔 표에서 역산한 9,150,558,449,946을 썼는데 2배 가까이 어긋났다(실측 249·250·259 값과 맞춰 보면 이쪽이 맞다).
  *  (예전엔 누적도 손으로 적어 중간중간 어긋나 있었다 — 299에서 2. 여길 더해 만든다)
  *  ES2017 타겟이라 123n 리터럴을 못 써서 BigInt()로 두르지만, 이 값은
  *  MAX_SAFE_INTEGER 안에 있어 그대로 정확하다. */
-const CUMULATIVE_BELOW_MIN = BigInt(9_150_558_449_946);
+const CUMULATIVE_BELOW_MIN = BigInt(4_626_480_155_393);
 
 /** 레벨별 필요 경험치 (MIN_LEVEL ~ MAX_LEVEL-1). 새 레벨은 여기만 추가한다. */
 const REQUIRED: Record<number, number> = {

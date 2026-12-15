@@ -16,5 +16,6 @@ export interface PendingValue {
 export const PENDING_VALUES: readonly PendingValue[] = [
   { item: '블루베리 농장 Lv.280~284', note: 'Lv.279 기준 배수를 그대로 쓰는 중' },
   { item: '메카베리·크림슨 메카베리 농장 Lv.300~309', note: '배수가 그대로 이어진다고 가정' },
+  { item: '얼어붙은 폭실리언 결정·집결의 종', note: 'VIP·HEXA 부스터와 같은 값으로 보고 계산 중 — 실측 전' },
   { item: '골드리치의 저금통 - 플라잉 골드 머니', note: '1% 확률로만 소환돼 배수를 확인하지 못함' },
 ];

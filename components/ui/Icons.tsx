@@ -42,12 +42,17 @@ export function TabIcon({ tab, className }: { tab: string; className?: string })
           <line x1="18" y1="20" x2="18" y2="4"></line>
         </svg>
       );
-    case '이벤트/컨텐츠':
+    case '시뮬레이터':
+      // 계산기 — 수치를 넣어 결과를 보는 탭이라는 뜻.
+      // 키는 길이 0짜리 선인데 strokeLinecap="round"라 동그란 점으로 찍힌다.
       return (
         <svg {...p}>
-          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-          <polyline points="2 17 12 22 22 17"></polyline>
-          <polyline points="2 12 12 17 22 12"></polyline>
+          <rect x="5" y="2" width="14" height="20" rx="2"></rect>
+          <line x1="9" y1="6" x2="15" y2="6"></line>
+          <line x1="9" y1="11" x2="9" y2="11"></line>
+          <line x1="15" y1="11" x2="15" y2="11"></line>
+          <line x1="9" y1="16" x2="9" y2="16"></line>
+          <line x1="15" y1="16" x2="15" y2="16"></line>
         </svg>
       );
     case '경험치 정보':

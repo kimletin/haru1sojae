@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
-import type { InputValues, MobGroup } from '@/types';
+import type { InputValues, MobGroup, ComboBlock } from '@/types';
 import { calcAllItems, getBoosterBonusPct } from '@/lib/calculator';
 import CharacterInfoModal from '@/components/character/CharacterInfoModal';
 import CharacterDetailModal from '@/components/character/CharacterDetailModal';
@@ -37,6 +37,8 @@ const PRESET_NAMES_KEY = 'haru1sojae-preset-names';
 const ACTIVE_PRESET_KEY = 'haru1sojae-active-preset';
 const NUM_SLOTS_KEY = 'haru1sojae-num-slots';
 const CHAR_META_KEY = 'haru1sojae-char-meta';
+// 종합 계산기의 노드·버닝은 저장하지 않는다(화면 상태로만 둔다). 예전에 저장하던 칸은 열 때 한 번 지운다
+const LEGACY_COMBO_KEYS = ['haru1sojae-combo-blocks', 'haru1sojae-combo-start'];
 const NUM_PRESETS = 6;
 const DEFAULT_NUM_SLOTS = 0;
 
@@ -64,6 +66,18 @@ function makeDefaultPresets(): InputValues[] {
   return Array.from({ length: NUM_PRESETS }, () => ({ ...DEFAULT_INPUTS }));
 }
 
+/** 저장해 둔 슬롯을 지금 쓰는 필드로 옮긴다. 기본값을 덮어쓰기만 하므로 없는 필드는 그냥 지나간다.
+ *
+ *  - runeStage(0=없음 / 1=일반 / 2=축복) → runePct(%): 이벤트로 룬 경험치가 늘어나는 때가 있어
+ *    수치 입력으로 바꿨다(2026-12-15). 옮기지 않으면 축복의 룬을 고른 사람이 기본값 100%로 깎인다. */
+const RUNE_STAGE_PCT = [0, 100, 200];
+function migrate(p: InputValues & { runeStage?: number; comboBlocks?: unknown; comboBeyond?: unknown }): InputValues {
+  // comboBlocks·comboBeyond는 종합 계산기 값을 슬롯에 저장하던 시절의 필드 — 이제 저장하지 않으므로 떼어 낸다
+  const { runeStage, comboBlocks: _legacyBlocks, comboBeyond: _legacyBeyond, ...rest } = p;
+  if (runeStage !== undefined) rest.runePct = RUNE_STAGE_PCT[runeStage] ?? 0;
+  return rest;
+}
+
 function loadPresets(): { presets: InputValues[]; active: number; names: string[] } {
   try {
     const savedPresets = localStorage.getItem(PRESETS_KEY);
@@ -76,7 +90,7 @@ function loadPresets(): { presets: InputValues[]; active: number; names: string[
     if (savedPresets) {
       const parsed = JSON.parse(savedPresets);
       if (Array.isArray(parsed) && parsed.length === NUM_PRESETS) {
-        return { presets: parsed.map(p => (p ? { ...DEFAULT_INPUTS, ...p } : { ...DEFAULT_INPUTS })), active, names };
+        return { presets: parsed.map(p => (p ? migrate({ ...DEFAULT_INPUTS, ...p }) : { ...DEFAULT_INPUTS })), active, names };
       }
     }
   } catch {}
@@ -94,7 +108,7 @@ function saveNames(names: string[]) {
 // ⚠️ 탭은 순서 번호(TABS[n])가 아니라 이름으로 구분한다 — 순서를 바꾸거나 탭을 추가해도 내용이 어긋나지 않게
 const TABS = [
   '경험치 효율표',
-  '이벤트/컨텐츠',
+  '시뮬레이터',
   '사냥터 정보',
   '경험치 정보',
   '정보 센터',
@@ -103,7 +117,7 @@ type Tab = typeof TABS[number];
 
 const TAB_PARAM: Record<Tab, string> = {
   '경험치 효율표':  'table',
-  '이벤트/컨텐츠':  'cont',
+  '시뮬레이터':    'sim',
   '경험치 정보':    'exp',
   '사냥터 정보':    'hunt',
   '정보 센터':      'info',
@@ -135,18 +149,22 @@ function getInitialInputs(level: number): InputValues {
  *  크롤러도 localStorage가 없어 **늘 이 화면**을 보므로 효율표 내용이 그대로 색인된다.
  *  실제 캐릭터 추가와 같은 함수를 쓰므로 에픽·몬파·사냥터가 레벨에 맞게 따라온다 —
  *  레벨만 바꾸면 나머지는 알아서 맞는다. 캐릭터 카드는 비워 둬서 내 데이터가 아님이 드러나게 한다. */
-const DEMO_LEVEL = 285;
+const DEMO_LEVEL = 290;
 /** 예시 사냥터는 데이터에서 찾아 쓴다 — 마릿수·몹 레벨이 바뀌어도 따라온다.
  *  이름이 바뀌어 못 찾으면 레벨 기본 사냥터가 그대로 쓰인다. */
+const DEMO_REGION = '탈라하트';
 const DEMO_GROUND = HUNTING_REGIONS
-  .find(r => r.name === '카르시온')?.grounds
-  .find(g => g.name === '잔잔한 해안가 2');
+  .find(r => r.name === DEMO_REGION)?.grounds
+  .find(g => g.name === '섭리와 운명의 전쟁터 3');
 const DEMO_INPUTS: InputValues = {
   ...getInitialInputs(DEMO_LEVEL),
   dailySessions: 4,     // 일 평균 재획 2시간 (30분 단위로 센다)
   masterLabelCount: 5,  // 마스터라벨 5부위
+  // 도핑을 어지간히 갖춘 캐릭터 기준. expDoping(무엇을 켰나)은 기본값 그대로라 둘이 어긋나지만,
+  // 견본은 정보 수정 창을 열 수 없어(onEditInfo를 안 준다) 화면에서 드러날 일이 없다.
+  expBonus: 615,
   ...(DEMO_GROUND ? {
-    huntingRegion: '카르시온',
+    huntingRegion: DEMO_REGION,
     huntingGround: DEMO_GROUND.name,
     huntingMobs: DEMO_GROUND.mobs,
     monsterLevel: DEMO_GROUND.mobs[0].level,
@@ -187,7 +205,7 @@ export default function Home() {
   const [mounted, setMounted] = useState(false);
   const [inputs, setInputs] = useState<InputValues>(DEFAULT_INPUTS);
   const [activeTab, setActiveTab] = useState<Tab>('경험치 효율표');
-  // 이벤트/컨텐츠 탭에서 선택한 메뉴(/cont/<키>). null이면 메뉴 화면(/cont)
+  // 시뮬레이터 탭에서 선택한 메뉴(/sim/<키>). null이면 메뉴 화면(/sim)
   const [contentKey, setContentKey] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState(false);
   const [activePreset, setActivePreset] = useState(0);
@@ -226,15 +244,15 @@ export default function Home() {
     const tabSlug = parts[0];
 
     let tab: Tab | null = PARAM_TO_TAB[tabSlug] ?? null;
-    // 하위 경로는 이벤트/컨텐츠 탭의 메뉴 주소(/cont/<메뉴 키>)만 허용하고, 그 외는 잘못된 주소로 처리
+    // 하위 경로는 시뮬레이터 탭의 메뉴 주소(/sim/<메뉴 키>)만 허용하고, 그 외는 잘못된 주소로 처리
     let subKey: string | null = null;
     if (tab && parts.length > 1) {
-      if (tab === '이벤트/컨텐츠' && parts.length === 2 && CONTENT_KEYS.includes(parts[1])) subKey = parts[1];
+      if (tab === '시뮬레이터' && parts.length === 2 && CONTENT_KEYS.includes(parts[1])) subKey = parts[1];
       else tab = null;
     }
-    // /cont로 들어오면 첫 메뉴로 보낸다 — 고르라는 안내만 띄우지 않고 바로 쓸 수 있게.
-    // replace라 뒤로 가기 기록에 /cont가 남지 않는다(돌아왔다가 다시 튕기는 일이 없다).
-    if (tab === '이벤트/컨텐츠' && !subKey) {
+    // /sim로 들어오면 첫 메뉴로 보낸다 — 고르라는 안내만 띄우지 않고 바로 쓸 수 있게.
+    // replace라 뒤로 가기 기록에 /sim가 남지 않는다(돌아왔다가 다시 튕기는 일이 없다).
+    if (tab === '시뮬레이터' && !subKey) {
       subKey = CONTENT_KEYS[0];
       window.history.replaceState({}, '', '/' + TAB_PARAM[tab] + '/' + subKey);
     }
@@ -269,6 +287,8 @@ export default function Home() {
 
     const metas = loadMetas();
     setCharMetas(metas);
+
+    try { for (const k of LEGACY_COMBO_KEYS) localStorage.removeItem(k); } catch {}
 
     const { presets, active, names } = loadPresets();
     presetsRef.current = presets;
@@ -317,18 +337,18 @@ export default function Home() {
     setIsHome(false);
     setMenuOpen(false);
     setActiveTab(tab);
-    // 상단바로 들어가도 이벤트/컨텐츠는 첫 메뉴부터 (주소도 /cont/<첫 키>로 맞춘다)
-    const subKey = tab === '이벤트/컨텐츠' ? CONTENT_KEYS[0] : null;
+    // 상단바로 들어가도 시뮬레이터 탭은 첫 메뉴부터 (주소도 /sim/<첫 키>로 맞춘다)
+    const subKey = tab === '시뮬레이터' ? CONTENT_KEYS[0] : null;
     setContentKey(subKey);
     setTitle(TAB_PARAM[tab]);
     const url = '/' + TAB_PARAM[tab] + (subKey ? '/' + subKey : '');
     if (window.location.pathname !== url) window.history.pushState({}, '', url);
   };
 
-  // 이벤트/컨텐츠 탭 메뉴 선택 → 주소를 /cont/<키>로 바꾼다(링크 공유 · 뒤로 가기 · 새로고침이 메뉴 단위로 동작)
+  // 시뮬레이터 탭 메뉴 선택 → 주소를 /sim/<키>로 바꾼다(링크 공유 · 뒤로 가기 · 새로고침이 메뉴 단위로 동작)
   const handleContentSelect = (key: string) => {
     setContentKey(key);
-    const url = `/cont/${key}`;
+    const url = `/sim/${key}`;
     if (window.location.pathname !== url) window.history.pushState({}, '', url);
   };
 
@@ -363,6 +383,10 @@ export default function Home() {
     }
     return numSlots;
   };
+
+  // 종합 계산기 노드·버닝 — 저장하지 않고 화면 상태로만 둔다(다른 메뉴로 옮겨 다녀도 남고, 새로고침하면 비워진다)
+  const [comboBlocks, setComboBlocks] = useState<ComboBlock[]>([]);
+  const [comboBeyond, setComboBeyond] = useState(false);
 
   const handleChange = (key: keyof InputValues, value: number | string | boolean | MobGroup[]) => {
     setInputs(prev => {
@@ -1140,7 +1164,7 @@ export default function Home() {
             )
           ) : (
             <div>
-                {activeTab === '이벤트/컨텐츠' && (
+                {activeTab === '시뮬레이터' && (
                   <ExpContentsTab
                     charLevel={inputs.charLevel}
                     monsterLevel={inputs.monsterLevel}
@@ -1152,6 +1176,10 @@ export default function Home() {
                     todayExpRate={todayExpRate}
                     slotKey={activePreset}
                     hasCharacter={numSlots > 0}
+                    comboBlocks={comboBlocks}
+                    onComboBlocksChange={setComboBlocks}
+                    comboBeyond={comboBeyond}
+                    onComboBeyondChange={setComboBeyond}
                     selected={contentKey}
                     onSelect={handleContentSelect}
                   />

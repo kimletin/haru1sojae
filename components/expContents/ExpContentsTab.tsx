@@ -9,6 +9,7 @@ import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { DESERT_SNOW_EXP } from '@/data/desertSnow';
 import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
+import { GROWTH_POTIONS } from '@/data/growthPotion';
 import { MEKABERRY_EXP } from '@/data/mekaberry';
 import { CRIMSON_MEKABERRY_EXP } from '@/data/crimsonMekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
@@ -16,7 +17,7 @@ import { MENU_ITEMS, CONTENT_KEYS } from '@/data/contentMenu';
 import { MONSTER_EXP } from '@/data/monsterExp';
 import { boosterExpPerUse, VIP_BOOSTER, FRIGID_PUXILLIAN_CRYSTAL, GOLDRICH_BANK, type BoosterItem } from '@/data/boosterItems';
 import { boosterMultFromPct } from '@/lib/calculator';
-import type { SundayType } from '@/types';
+import type { SundayType, ComboBlock } from '@/types';
 import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 import { pctNoSign, canShowPct, type ExpTableProps } from '@/components/expContents/shared';
@@ -30,6 +31,7 @@ import MekaberrySimulator from '@/components/expContents/MekaberrySimulator';
 import BlueberrySimulator from '@/components/expContents/BlueberrySimulator';
 import MonsterParkSimulator from '@/components/expContents/MonsterParkSimulator';
 import BoosterSimulator from '@/components/expContents/BoosterSimulator';
+import ComboSimulator from '@/components/expContents/ComboSimulator';
 // LEVELS는 만렙 직전까지 전부 온다. 컨텐츠 수치가 아직 없는 레벨은 value를 null로 넘겨
 // 표가 '-'로 그리게 한다 — 0으로 넘기면 "경험치 0인 컨텐츠"라는 없는 정보가 된다.
 import { LEVELS } from '@/data/levelExp';
@@ -59,6 +61,12 @@ interface Props {
   /** 선택된 메뉴 키(/cont/<키>). 없거나 모르는 키면 첫 메뉴 */
   selected?: string | null;
   onSelect: (key: string) => void;
+  /** 종합 계산에 쌓아 둔 노드 — 캐릭터 슬롯의 입력값에 저장된다 */
+  comboBlocks: ComboBlock[];
+  onComboBlocksChange: (blocks: ComboBlock[]) => void;
+  /** 종합 계산기의 버닝 BEYOND MAX 켜짐 여부 — 노드와 같이 슬롯의 입력값에 저장된다 */
+  comboBeyond: boolean;
+  onComboBeyondChange: (beyond: boolean) => void;
 }
 
 const SUNDAY_MULT: Record<SundayType, number> = { '평일·토': 1, '일요일': 1.5, '썬데이': 4 };
@@ -110,14 +118,14 @@ const COUPON_TABS: Pick<SubChoice, 'name' | 'label' | 'icon'>[] = [
 // 농장 입장권 — 탭 표기는 정식 명칭 그대로(모바일 2열 그리드 한 칸에 들어간다).
 // minLevel = 표에 나오는 최소 레벨, sim = 시뮬레이터 종류(메카베리 계열은 계산식을 공유).
 const FARMS: (SubChoice & { minLevel: number; sim: 'blue' | 'meka' })[] = [
-  { name: '크림슨 메카베리 농장', label: '크림슨 메카베리 농장', icon: '크림슨 메카베리 농장', data: CRIMSON_MEKABERRY_EXP, minLevel: 280, sim: 'meka' },
-  { name: '메카베리 농장',        label: '메카베리 농장', icon: '메카베리 농장',        data: MEKABERRY_EXP,         minLevel: 280, sim: 'meka' },
   { name: '블루베리 농장',        label: '블루베리 농장', icon: '블루베리 농장',        data: BLUEBERRY_EXP,         minLevel: 260, sim: 'blue' },
+  { name: '메카베리 농장',        label: '메카베리 농장', icon: '메카베리 농장',        data: MEKABERRY_EXP,         minLevel: 280, sim: 'meka' },
+  { name: '크림슨 메카베리 농장', label: '크림슨 메카베리 농장', icon: '크림슨 메카베리 농장', data: CRIMSON_MEKABERRY_EXP, minLevel: 280, sim: 'meka' },
 ];
 
 export default function ExpContentsTab({
   charLevel, monsterLevel, monsterParkBonus, monsterParkZone, epicDungeonBonus = 0, treasureBonus = 0, todayExpRate, slotKey, hasCharacter = true, boosterBonus = 0,
-  selected: selectedKey, onSelect,
+  selected: selectedKey, onSelect, comboBlocks, onComboBlocksChange, comboBeyond, onComboBeyondChange,
 }: Props) {
   // 레벨로 유추하지 않고 사용자가 고른 지역을 그대로 쓴다(효율표와 같은 기준)
   const myParkZone = monsterParkZone;
@@ -141,6 +149,10 @@ export default function ExpContentsTab({
   const coupon =
     selected === 'expcoupon' ? { name: '상급 EXP 교환권', data: SUPER_EXP_COUPON }
     : null;
+
+  // 성장의 비약 — 비약마다 탭. 표를 아직 못 채운 비약은 growth.table이 null이다
+  const [growthTab, setGrowthTab] = useState(GROWTH_POTIONS[0].name);
+  const growth = selected === 'growth' ? (GROWTH_POTIONS.find(g => g.name === growthTab) ?? GROWTH_POTIONS[0]) : null;
 
   // 농장 선택 (블루베리 / 메카베리 / 크림슨 메카베리)
   const [farmType, setFarmType] = useState(FARMS[0].name);
@@ -175,11 +187,14 @@ export default function ExpContentsTab({
     selected === 'booster'    ? { items: BOOSTER_TABS,     current: boosterTab, set: setBoosterTab }
     : isDiveLike                ? { items: DIVE_FACILITIES, current: diveTab,    set: setDiveTab }
     : selected === 'expcoupon'  ? { items: COUPON_TABS,     current: COUPON_TABS[0].name, set: () => {} }
+    : selected === 'growth'     ? { items: [...GROWTH_POTIONS], current: growthTab,   set: setGrowthTab }
     : selected === 'farm'       ? { items: FARMS,           current: farmType,     set: setFarmType }
     : null;
 
   const isEpic = selected === 'epicdungeon';
-  const newLayout = selected === 'farm' || isDiveLike || coupon != null || booster != null;
+  // 종합 계산 — 표가 없고 시뮬레이터 하나만 쓴다(에픽 던전처럼 통째로 자리를 가져간다)
+  const isCombo = selected === 'calc';
+  const newLayout = selected === 'farm' || isDiveLike || coupon != null || booster != null || growth != null;
   // 배수형 아이템 표의 행 — 몹이 있는 레벨까지만. 트레져 헌터와 같은 이유로 '-' 행을 두지 않는다
   // (없는 몬스터의 행이 생긴다). MONSTER_EXP를 채우면 행이 따라온다.
   const boosterLevels = LEVELS.filter(lv => MONSTER_EXP[lv] != null);
@@ -200,6 +215,7 @@ export default function ExpContentsTab({
         ) : undefined }
     : isDiveLike ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: dive.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : coupon ? { title: coupon.name, valueLabel: '1000개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: coupon.data[lv] != null ? coupon.data[lv] * 1000 : null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    : growth?.table ? { title: growth.name, valueLabel: '1개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: growth.table![lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : selected === 'farm' ? { title: farm.name, headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => lv >= farm.minLevel).map(lv => ({ level: lv, value: farm.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : null;
 
@@ -250,16 +266,24 @@ export default function ExpContentsTab({
         (active
           ? 'bg-orange-500 text-white '
           : 'bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-zinc-700 ') +
-        // 이벤트 메뉴는 노란 테두리로 표시
+        // 이벤트 메뉴는 노란 테두리, 실험적인(BETA) 메뉴는 연보라 테두리로 표시
         (isEvent
           ? 'border-yellow-400'
-          : active ? 'border-orange-500' : 'border-gray-200 dark:border-zinc-600')
+          : item.beta
+            ? 'border-violet-300 dark:border-violet-400'
+            : active ? 'border-orange-500' : 'border-gray-200 dark:border-zinc-600')
       }
     >
       {/* 이벤트 메뉴 휘장 — 버튼 좌상단 모서리에 걸쳐 붙인다 */}
       {isEvent && (
         <span className="absolute -top-1.5 -left-1.5 px-1.5 py-px rounded-md bg-orange-600 text-white text-[10px] font-bold leading-tight shadow-sm ring-2 ring-white dark:ring-zinc-900 pointer-events-none">
           EVENT
+        </span>
+      )}
+      {/* 실험적인 기능 휘장 — EVENT 휘장과 같은 자리·모양, 색만 보라 */}
+      {item.beta && !isEvent && (
+        <span className="absolute -top-1.5 -left-1.5 px-1.5 py-px rounded-md bg-violet-600 text-white text-[10px] font-bold leading-tight shadow-sm ring-2 ring-white dark:ring-zinc-900 pointer-events-none">
+          BETA
         </span>
       )}
       <img src={`/icons/${assetSlug(item.icon)}.png`} alt="" className="w-8 h-8 shrink-0 object-contain" />
@@ -308,7 +332,12 @@ export default function ExpContentsTab({
         {berryTip}
         {/* 표/시뮬레이터 (모바일/태블릿: 세로 스택, 시뮬레이터가 위로 오도록 flex-col-reverse / lg(905px)~: 좌우 배치) */}
         <div className={'flex gap-4 flex-col-reverse items-stretch lg:flex-row lg:items-start ' + (newLayout || selected === 'monsterpark' ? 'lg:flex-row-reverse' : '')}>
-        {isEpic ? (
+        {isCombo ? (
+          // 표가 없는 한 장짜리 — PC에서는 노드가 한 줄에 5개 들어가도록 오른쪽 영역 폭을 다 쓴다
+          <div className="flex-1 min-w-0">
+            <ComboSimulator charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} blocks={comboBlocks} onBlocksChange={onComboBlocksChange} beyond={comboBeyond} onBeyondChange={onComboBeyondChange} epicBonus={epicDungeonBonus} mpBonus={monsterParkBonus} />
+          </div>
+        ) : isEpic ? (
           <EpicDungeonSection charLevel={charLevel} epicDungeonBonus={epicDungeonBonus} hasCharacter={hasCharacter} />
         ) : (
           <>
@@ -398,6 +427,15 @@ export default function ExpContentsTab({
                 // key = 선택한 상단 탭 → 탭을 바꾸면 시뮬레이터 입력값이 초기화된다
                 // (같은 컴포넌트를 쓰는 메카베리↔크림슨에서 이전 표로 계산한 결과가 남는 것도 막는다)
                 <VipSaunaSimulator key={dive.name} charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} expTable={dive.data} />
+              ) : growth ? (
+                growth.table
+                  ? <ExpCouponSimulator key={growth.key} charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} expTable={growth.table} />
+                  : (
+                    <div className="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col">
+                      <CardHeader title="시뮬레이터" className="shrink-0" />
+                      <p className="p-4 py-10 text-center text-sm text-gray-400 dark:text-zinc-500">{growth.name}은(는) 아직 수치를 몰라 계산할 수 없어요.</p>
+                    </div>
+                  )
               ) : coupon ? (
                 <ExpCouponSimulator key={coupon.name} charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} expTable={coupon.data} />
               ) : isMekaberryLike ? (

@@ -84,7 +84,9 @@ export const ASSET_SLUGS: Record<string, string> = {
   "마스터라벨": "MasterLabel",
   "한계 수련": "LimitTraining",
   "사냥터 버닝": "Burning",
+  "룬": "Rune",
   "마스터라벨 성장 플러스": "MasterLabelPlus",
+  "챌린저스 EXP 패스": "ChallengersExpPass",
   "먹그늘 나비": "1",
   "먹자국 담비": "2",
   "메소": "Meso",
@@ -127,6 +129,12 @@ export const ASSET_SLUGS: Record<string, string> = {
   "빛이 약한 여름 5": "5",
   "사냥터 정보": "HuntInfo",
   "상급 EXP 교환권": "ExpCoupon",
+  "성장의 비약 (200~249)": "GrowthPotion249",
+  "성장의 비약 (200~259)": "GrowthPotion259",
+  "성장의 비약 (200~269)": "GrowthPotion269",
+  "성장의 비약 (200~279)": "GrowthPotion279",
+  "250레벨 달성의 비약": "StraightPotion250",
+  "하이퍼 성장 비약 (284)": "HyperGrowthPotion284",
   "색 잃은 가을의 연구자": "6",
   "색깔이 옅은 가을 1": "6",
   "색깔이 옅은 가을 2": "7",
@@ -264,6 +272,8 @@ export const ASSET_SLUGS: Record<string, string> = {
   "최하층 통로 4": "18",
   "최하층 통로 5": "19",
   "최하층 통로 6": "20",
+  // '추가 경험치'는 합계(도핑 전체)를 가리키는 자리라 50% 쿠폰 아이콘과 따로 둔다
+  "추가 경험치": "ExtraExp",
   "추가 경험치 50%": "ExtraExp50",
   "추가 경험치 70%": "ExtraExp70",
   "침묵을 삼키는 사념": "5",
@@ -307,6 +317,8 @@ export const ASSET_SLUGS: Record<string, string> = {
   "사막의 함박눈": "DesertSnow",
   "혹한의 폭실리언 결정": "FrigidPuxillianCrystal",
   // ── '골드리치의 비밀금고' 이벤트 한정(2026-12-17 ~ 2027-01-20) — 종료 후 삭제
+  // 종합 계산(/sim/calc) 메뉴 아이콘
+  "종합 계산": "TotalCalc",
   // ── 추가 경험치 획득량 모달(data/expDoping.ts) 항목 — '챌린저스'는 위에 이미 있다 ──
   "메르 링크": "ElfBlessing",
   "제로 유니온": "ZeroUnion",
@@ -322,6 +334,7 @@ export const ASSET_SLUGS: Record<string, string> = {
   "경험치 5배 쿠폰": "ExpCoupon5x",
   "VIP 경험치 쿠폰": "VIPExpCoupon",
   "익스트림 골드": "ExtremeGold",
+  "챔피언의 가호": "ChampionBlessing",
   "PC방": "PCRoom",
   "골드리치의 저금통": "GoldrichBank",
   "MVP 리조트": "MVPResort",
