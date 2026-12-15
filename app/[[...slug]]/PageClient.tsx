@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
-import type { InputValues, MobGroup } from '@/types';
+import type { InputValues, MobGroup, ComboBlock } from '@/types';
 import { calcAllItems, getBoosterBonusPct } from '@/lib/calculator';
 import CharacterInfoModal from '@/components/character/CharacterInfoModal';
 import CharacterDetailModal from '@/components/character/CharacterDetailModal';
@@ -37,6 +37,8 @@ const PRESET_NAMES_KEY = 'haru1sojae-preset-names';
 const ACTIVE_PRESET_KEY = 'haru1sojae-active-preset';
 const NUM_SLOTS_KEY = 'haru1sojae-num-slots';
 const CHAR_META_KEY = 'haru1sojae-char-meta';
+// 종합 계산기의 노드·버닝은 저장하지 않는다(화면 상태로만 둔다). 예전에 저장하던 칸은 열 때 한 번 지운다
+const LEGACY_COMBO_KEYS = ['haru1sojae-combo-blocks', 'haru1sojae-combo-start'];
 const NUM_PRESETS = 6;
 const DEFAULT_NUM_SLOTS = 0;
 
@@ -69,8 +71,9 @@ function makeDefaultPresets(): InputValues[] {
  *  - runeStage(0=없음 / 1=일반 / 2=축복) → runePct(%): 이벤트로 룬 경험치가 늘어나는 때가 있어
  *    수치 입력으로 바꿨다(2026-12-15). 옮기지 않으면 축복의 룬을 고른 사람이 기본값 100%로 깎인다. */
 const RUNE_STAGE_PCT = [0, 100, 200];
-function migrate(p: InputValues & { runeStage?: number }): InputValues {
-  const { runeStage, ...rest } = p;
+function migrate(p: InputValues & { runeStage?: number; comboBlocks?: unknown; comboBeyond?: unknown }): InputValues {
+  // comboBlocks·comboBeyond는 종합 계산기 값을 슬롯에 저장하던 시절의 필드 — 이제 저장하지 않으므로 떼어 낸다
+  const { runeStage, comboBlocks: _legacyBlocks, comboBeyond: _legacyBeyond, ...rest } = p;
   if (runeStage !== undefined) rest.runePct = RUNE_STAGE_PCT[runeStage] ?? 0;
   return rest;
 }
@@ -285,6 +288,8 @@ export default function Home() {
     const metas = loadMetas();
     setCharMetas(metas);
 
+    try { for (const k of LEGACY_COMBO_KEYS) localStorage.removeItem(k); } catch {}
+
     const { presets, active, names } = loadPresets();
     presetsRef.current = presets;
     activePresetRef.current = active;
@@ -378,6 +383,10 @@ export default function Home() {
     }
     return numSlots;
   };
+
+  // 종합 계산기 노드·버닝 — 저장하지 않고 화면 상태로만 둔다(다른 메뉴로 옮겨 다녀도 남고, 새로고침하면 비워진다)
+  const [comboBlocks, setComboBlocks] = useState<ComboBlock[]>([]);
+  const [comboBeyond, setComboBeyond] = useState(false);
 
   const handleChange = (key: keyof InputValues, value: number | string | boolean | MobGroup[]) => {
     setInputs(prev => {
@@ -1167,6 +1176,10 @@ export default function Home() {
                     todayExpRate={todayExpRate}
                     slotKey={activePreset}
                     hasCharacter={numSlots > 0}
+                    comboBlocks={comboBlocks}
+                    onComboBlocksChange={setComboBlocks}
+                    comboBeyond={comboBeyond}
+                    onComboBeyondChange={setComboBeyond}
                     selected={contentKey}
                     onSelect={handleContentSelect}
                   />

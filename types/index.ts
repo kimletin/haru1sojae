@@ -6,6 +6,28 @@ export interface MobGroup {
   count: number;
 }
 
+/** 종합 계산(시뮬레이터)에 쌓아 둔 노드 하나. 저장하지 않고 화면 상태로만 둔다(PageClient의 comboBlocks).
+ *  같은 컨텐츠를 두 번 넣을 수 있어 id로 가른다. amount는 입력칸에 적은 글자 그대로('12.5' · '5000') */
+export interface ComboBlock {
+  id: number;
+  key: string;
+  amount: string;
+  /** 에픽 던전·몬스터파크 노드만 — 고른 지역 */
+  zone?: string;
+  /** 에픽 던전 노드만 — 0·1·2단계 */
+  stage?: number;
+  /** 에픽 던전·몬스터파크 노드만 — 보약 %. 빈 문자열(또는 없음)이면 '자동' = 지금 API 값을 따라간다 */
+  bonus?: string;
+  /** 몬스터파크 노드만 — 요일 */
+  sunday?: SundayType;
+  /** 사냥 노드만 — 사냥으로 올린 구간(시작·도달 레벨과 경험치 %). 입력칸에 적은 글자 그대로 */
+  hunt?: { fromLv: string; fromPct: string; toLv: string; toPct: string; beyond?: boolean };
+  /** 혹한의 폭실리언 결정·골드리치의 저금통 노드만 — 잡는 몹의 레벨(사용자가 적은 값) */
+  mobLevel?: string;
+  /** 성장의 비약 노드만 — 고른 비약(data/growthPotion.ts의 key) */
+  potion?: string;
+}
+
 export interface InputValues {
   waterBottleRate: number;      // 물통 시세
   mesoMarketRate: number;       // 메소마켓 시세

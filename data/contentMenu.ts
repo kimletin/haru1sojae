@@ -4,6 +4,7 @@
  *
  *  label에 줄바꿈(\n)을 넣으면 버튼에서 그대로 두 줄로 나온다(whitespace-pre-line)
  *  event: true면 노란 테두리 + 좌상단 EVENT 휘장 (기간은 period에 'M/D-M/D')
+ *  beta: true면 좌상단 BETA 휘장 (실험적인 기능 — 계산이 바뀌거나 사라질 수 있다)
  *
  *  이벤트 한정 메뉴를 추가할 땐 종료 후 무엇을 함께 지워야 하는지 여기 주석으로 남긴다.
  *  (2026-11-18 종료분: 퍼스널 버닝 · 탐정예티의 수상한 돋보기 — 커밋 이력 참고) */
@@ -15,11 +16,15 @@ export interface MenuItem {
   event?: boolean;
   /** 'M/D-M/D' — event가 true인 항목에만 쓴다 */
   period?: string;
+  /** 좌상단 BETA 휘장 — 실험적인 기능 */
+  beta?: boolean;
 }
 
 // ⚠️ 이벤트 항목이 하나도 없을 때 event·period가 타입에서 사라지지 않게 MenuItem[]을 명시한다
 //    (ExpContentsTab의 휘장·기간 렌더가 두 필드를 읽는다)
 export const MENU_ITEMS: MenuItem[] = [
+  // 여러 컨텐츠를 한 번에 넣어 도달 레벨을 보는 곳 — 다루는 컨텐츠는 data/comboContents.ts
+  { key: 'calc',        label: '종합 계산기', icon: '종합 계산', beta: true },
   { key: 'epicdungeon', label: '에픽 던전', icon: '앵글러컴퍼니' },
   { key: 'monsterpark', label: '몬스터파크', icon: '몬스터파크' },
   { key: 'treasurehunter', label: '트레져 헌터', icon: '트레져 헌터' },

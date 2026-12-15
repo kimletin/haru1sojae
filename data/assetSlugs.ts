@@ -317,6 +317,8 @@ export const ASSET_SLUGS: Record<string, string> = {
   "사막의 함박눈": "DesertSnow",
   "혹한의 폭실리언 결정": "FrigidPuxillianCrystal",
   // ── '골드리치의 비밀금고' 이벤트 한정(2026-12-17 ~ 2027-01-20) — 종료 후 삭제
+  // 종합 계산(/sim/calc) 메뉴 아이콘
+  "종합 계산": "TotalCalc",
   // ── 추가 경험치 획득량 모달(data/expDoping.ts) 항목 — '챌린저스'는 위에 이미 있다 ──
   "메르 링크": "ElfBlessing",
   "제로 유니온": "ZeroUnion",

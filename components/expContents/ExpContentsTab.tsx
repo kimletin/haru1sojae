@@ -17,7 +17,7 @@ import { MENU_ITEMS, CONTENT_KEYS } from '@/data/contentMenu';
 import { MONSTER_EXP } from '@/data/monsterExp';
 import { boosterExpPerUse, VIP_BOOSTER, FRIGID_PUXILLIAN_CRYSTAL, GOLDRICH_BANK, type BoosterItem } from '@/data/boosterItems';
 import { boosterMultFromPct } from '@/lib/calculator';
-import type { SundayType } from '@/types';
+import type { SundayType, ComboBlock } from '@/types';
 import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 import { pctNoSign, canShowPct, type ExpTableProps } from '@/components/expContents/shared';
@@ -31,6 +31,7 @@ import MekaberrySimulator from '@/components/expContents/MekaberrySimulator';
 import BlueberrySimulator from '@/components/expContents/BlueberrySimulator';
 import MonsterParkSimulator from '@/components/expContents/MonsterParkSimulator';
 import BoosterSimulator from '@/components/expContents/BoosterSimulator';
+import ComboSimulator from '@/components/expContents/ComboSimulator';
 // LEVELS는 만렙 직전까지 전부 온다. 컨텐츠 수치가 아직 없는 레벨은 value를 null로 넘겨
 // 표가 '-'로 그리게 한다 — 0으로 넘기면 "경험치 0인 컨텐츠"라는 없는 정보가 된다.
 import { LEVELS } from '@/data/levelExp';
@@ -60,6 +61,12 @@ interface Props {
   /** 선택된 메뉴 키(/cont/<키>). 없거나 모르는 키면 첫 메뉴 */
   selected?: string | null;
   onSelect: (key: string) => void;
+  /** 종합 계산에 쌓아 둔 노드 — 캐릭터 슬롯의 입력값에 저장된다 */
+  comboBlocks: ComboBlock[];
+  onComboBlocksChange: (blocks: ComboBlock[]) => void;
+  /** 종합 계산기의 버닝 BEYOND MAX 켜짐 여부 — 노드와 같이 슬롯의 입력값에 저장된다 */
+  comboBeyond: boolean;
+  onComboBeyondChange: (beyond: boolean) => void;
 }
 
 const SUNDAY_MULT: Record<SundayType, number> = { '평일·토': 1, '일요일': 1.5, '썬데이': 4 };
@@ -118,7 +125,7 @@ const FARMS: (SubChoice & { minLevel: number; sim: 'blue' | 'meka' })[] = [
 
 export default function ExpContentsTab({
   charLevel, monsterLevel, monsterParkBonus, monsterParkZone, epicDungeonBonus = 0, treasureBonus = 0, todayExpRate, slotKey, hasCharacter = true, boosterBonus = 0,
-  selected: selectedKey, onSelect,
+  selected: selectedKey, onSelect, comboBlocks, onComboBlocksChange, comboBeyond, onComboBeyondChange,
 }: Props) {
   // 레벨로 유추하지 않고 사용자가 고른 지역을 그대로 쓴다(효율표와 같은 기준)
   const myParkZone = monsterParkZone;
@@ -185,6 +192,8 @@ export default function ExpContentsTab({
     : null;
 
   const isEpic = selected === 'epicdungeon';
+  // 종합 계산 — 표가 없고 시뮬레이터 하나만 쓴다(에픽 던전처럼 통째로 자리를 가져간다)
+  const isCombo = selected === 'calc';
   const newLayout = selected === 'farm' || isDiveLike || coupon != null || booster != null || growth != null;
   // 배수형 아이템 표의 행 — 몹이 있는 레벨까지만. 트레져 헌터와 같은 이유로 '-' 행을 두지 않는다
   // (없는 몬스터의 행이 생긴다). MONSTER_EXP를 채우면 행이 따라온다.
@@ -257,16 +266,24 @@ export default function ExpContentsTab({
         (active
           ? 'bg-orange-500 text-white '
           : 'bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-zinc-700 ') +
-        // 이벤트 메뉴는 노란 테두리로 표시
+        // 이벤트 메뉴는 노란 테두리, 실험적인(BETA) 메뉴는 연보라 테두리로 표시
         (isEvent
           ? 'border-yellow-400'
-          : active ? 'border-orange-500' : 'border-gray-200 dark:border-zinc-600')
+          : item.beta
+            ? 'border-violet-300 dark:border-violet-400'
+            : active ? 'border-orange-500' : 'border-gray-200 dark:border-zinc-600')
       }
     >
       {/* 이벤트 메뉴 휘장 — 버튼 좌상단 모서리에 걸쳐 붙인다 */}
       {isEvent && (
         <span className="absolute -top-1.5 -left-1.5 px-1.5 py-px rounded-md bg-orange-600 text-white text-[10px] font-bold leading-tight shadow-sm ring-2 ring-white dark:ring-zinc-900 pointer-events-none">
           EVENT
+        </span>
+      )}
+      {/* 실험적인 기능 휘장 — EVENT 휘장과 같은 자리·모양, 색만 보라 */}
+      {item.beta && !isEvent && (
+        <span className="absolute -top-1.5 -left-1.5 px-1.5 py-px rounded-md bg-violet-600 text-white text-[10px] font-bold leading-tight shadow-sm ring-2 ring-white dark:ring-zinc-900 pointer-events-none">
+          BETA
         </span>
       )}
       <img src={`/icons/${assetSlug(item.icon)}.png`} alt="" className="w-8 h-8 shrink-0 object-contain" />
@@ -315,7 +332,12 @@ export default function ExpContentsTab({
         {berryTip}
         {/* 표/시뮬레이터 (모바일/태블릿: 세로 스택, 시뮬레이터가 위로 오도록 flex-col-reverse / lg(905px)~: 좌우 배치) */}
         <div className={'flex gap-4 flex-col-reverse items-stretch lg:flex-row lg:items-start ' + (newLayout || selected === 'monsterpark' ? 'lg:flex-row-reverse' : '')}>
-        {isEpic ? (
+        {isCombo ? (
+          // 표가 없는 한 장짜리 — PC에서는 노드가 한 줄에 5개 들어가도록 오른쪽 영역 폭을 다 쓴다
+          <div className="flex-1 min-w-0">
+            <ComboSimulator charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} blocks={comboBlocks} onBlocksChange={onComboBlocksChange} beyond={comboBeyond} onBeyondChange={onComboBeyondChange} epicBonus={epicDungeonBonus} mpBonus={monsterParkBonus} />
+          </div>
+        ) : isEpic ? (
           <EpicDungeonSection charLevel={charLevel} epicDungeonBonus={epicDungeonBonus} hasCharacter={hasCharacter} />
         ) : (
           <>
