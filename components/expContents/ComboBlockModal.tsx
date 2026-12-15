@@ -83,8 +83,9 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
   const mobToSave = () => mobText.trim();
   const pick = (k: string) => {
     if (k !== key && isParamKey(k)) setBonusText(bonusInit(k));
-    // 다른 컨텐츠에서 적던 수가 몬파의 1~7을 벗어나면 7로 돌린다
-    if (k === MP_KEY) setValue(v => (parseInt(v) >= 1 && parseInt(v) <= 7 ? String(parseInt(v)) : '7'));
+    // 다른 컨텐츠를 고르면 적던 수량은 기억하지 않고 비운다(컨텐츠마다 단위가 달라 끌고 가면 헷갈린다).
+    // 몬스터파크만 버튼으로 고르므로 하루 최대인 7을 미리 골라 둔다
+    if (k !== key) setValue(k === MP_KEY ? '7' : '');
     setKey(k);
   };
   /** 저장할 보약 — API 값과 같으면 ''(자동: 나중에 API 값이 바뀌면 따라간다), 다르면 적은 값 그대로 */
@@ -117,8 +118,10 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
 
   // 컨텐츠가 정해지면 바로 숫자를 칠 수 있게. 고치는 중이면 통째로 골라 둬 덮어쓰기 쉽게 한다
   // (content는 렌더마다 새로 만들어져서 key로 본다 — 안 그러면 지역을 누를 때마다 수량칸을 다시 잡는다)
+  // 손가락이 주 입력인 기기(터치)는 칸을 잡으면 화면 키보드가 올라와 창을 가리므로 잡지 않는다 — 칸을 직접 누를 때만 열린다
   useEffect(() => {
     if (!key) return;
+    if (window.matchMedia('(pointer: coarse)').matches) return;
     inputRef.current?.focus();
     if (initialAmount) inputRef.current?.select();
   }, [key, initialAmount]);
@@ -197,7 +200,7 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
   const zoneBtn = (on: boolean) => 'h-7 px-0.5 rounded border-2 text-[11px] font-medium truncate transition-colors cursor-pointer ' + onOff(on);
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4">
       <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl p-5 w-full max-w-[320px] max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-2 mb-3">
           <p className="text-sm font-bold text-gray-800 dark:text-zinc-100 leading-tight">
