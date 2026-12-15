@@ -81,9 +81,9 @@ export default function ExpCouponSimulator({ charLevel, hasCharacter, todayExpRa
             <span className="text-sm text-gray-500 dark:text-zinc-400 shrink-0">버닝</span>
             <button
               onClick={() => setCouponSimBeyond(v => !v)}
-              disabled={parseInt(couponSimLevel) > BEYOND_MAX_LEVEL}
+              disabled={parseInt(couponSimLevel) >= BEYOND_MAX_LEVEL}
               className={'px-2 py-0 h-[24px] text-[12px] font-medium rounded border-2 transition-colors ' +
-                (parseInt(couponSimLevel) > BEYOND_MAX_LEVEL
+                (parseInt(couponSimLevel) >= BEYOND_MAX_LEVEL
                   ? 'opacity-40 cursor-not-allowed bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-400'
                   : 'cursor-pointer ' + (couponSimBeyond
                     ? 'bg-orange-500 border-orange-500 text-white'

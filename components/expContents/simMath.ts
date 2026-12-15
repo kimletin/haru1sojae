@@ -34,7 +34,7 @@ export function calcLevelUp(startLevel: number, startExpPct: number, gainedExp: 
 }
 
 function beyondJump(lv: number, beyond: boolean) {
-  return beyond && lv <= BEYOND_MAX_LEVEL ? 2 : 1;
+  return beyond && lv < BEYOND_MAX_LEVEL ? 2 : 1;
 }
 
 // 잠수맵은 사우나·리조트가 합쳐져 표가 하나다. 다시 갈라질 때를 대비해 expTable 주입 형태는 남긴다
