@@ -29,6 +29,8 @@ export const MENU_ITEMS: MenuItem[] = [
   //  기간이 끝나면 data/boosterItems.ts에서 그 상수와 ExpContentsTab의 BOOSTER_TABS 항목만 지우면 된다)
   { key: 'booster',    label: '부스터', icon: 'VIP 부스터' },
   { key: 'expcoupon',   label: 'EXP 교환권', icon: '상급 EXP 교환권' },
+  // 레벨업 경험치통만큼 주는 비약들 — 비약마다 탭. 메뉴 아이콘은 첫 비약(200~249)의 것을 쓴다
+  { key: 'growth',      label: '성장의 비약', icon: '성장의 비약 (200~249)' },
   { key: 'farm',        label: '농장 입장권', icon: '메카베리 농장' },
 ];
 

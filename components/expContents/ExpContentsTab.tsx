@@ -9,6 +9,7 @@ import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { DESERT_SNOW_EXP } from '@/data/desertSnow';
 import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
+import { GROWTH_POTIONS } from '@/data/growthPotion';
 import { MEKABERRY_EXP } from '@/data/mekaberry';
 import { CRIMSON_MEKABERRY_EXP } from '@/data/crimsonMekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
@@ -142,6 +143,10 @@ export default function ExpContentsTab({
     selected === 'expcoupon' ? { name: '상급 EXP 교환권', data: SUPER_EXP_COUPON }
     : null;
 
+  // 성장의 비약 — 비약마다 탭. 표를 아직 못 채운 비약은 growth.table이 null이다
+  const [growthTab, setGrowthTab] = useState(GROWTH_POTIONS[0].name);
+  const growth = selected === 'growth' ? (GROWTH_POTIONS.find(g => g.name === growthTab) ?? GROWTH_POTIONS[0]) : null;
+
   // 농장 선택 (블루베리 / 메카베리 / 크림슨 메카베리)
   const [farmType, setFarmType] = useState(FARMS[0].name);
   const farm = FARMS.find(f => f.name === farmType) ?? FARMS[0];
@@ -175,11 +180,12 @@ export default function ExpContentsTab({
     selected === 'booster'    ? { items: BOOSTER_TABS,     current: boosterTab, set: setBoosterTab }
     : isDiveLike                ? { items: DIVE_FACILITIES, current: diveTab,    set: setDiveTab }
     : selected === 'expcoupon'  ? { items: COUPON_TABS,     current: COUPON_TABS[0].name, set: () => {} }
+    : selected === 'growth'     ? { items: [...GROWTH_POTIONS], current: growthTab,   set: setGrowthTab }
     : selected === 'farm'       ? { items: FARMS,           current: farmType,     set: setFarmType }
     : null;
 
   const isEpic = selected === 'epicdungeon';
-  const newLayout = selected === 'farm' || isDiveLike || coupon != null || booster != null;
+  const newLayout = selected === 'farm' || isDiveLike || coupon != null || booster != null || growth != null;
   // 배수형 아이템 표의 행 — 몹이 있는 레벨까지만. 트레져 헌터와 같은 이유로 '-' 행을 두지 않는다
   // (없는 몬스터의 행이 생긴다). MONSTER_EXP를 채우면 행이 따라온다.
   const boosterLevels = LEVELS.filter(lv => MONSTER_EXP[lv] != null);
@@ -200,6 +206,7 @@ export default function ExpContentsTab({
         ) : undefined }
     : isDiveLike ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: dive.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : coupon ? { title: coupon.name, valueLabel: '1000개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: coupon.data[lv] != null ? coupon.data[lv] * 1000 : null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
+    : growth?.table ? { title: growth.name, valueLabel: '1개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: growth.table![lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : selected === 'farm' ? { title: farm.name, headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.filter(lv => lv >= farm.minLevel).map(lv => ({ level: lv, value: farm.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }
     : null;
 
@@ -398,6 +405,15 @@ export default function ExpContentsTab({
                 // key = 선택한 상단 탭 → 탭을 바꾸면 시뮬레이터 입력값이 초기화된다
                 // (같은 컴포넌트를 쓰는 메카베리↔크림슨에서 이전 표로 계산한 결과가 남는 것도 막는다)
                 <VipSaunaSimulator key={dive.name} charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} expTable={dive.data} />
+              ) : growth ? (
+                growth.table
+                  ? <ExpCouponSimulator key={growth.key} charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} expTable={growth.table} />
+                  : (
+                    <div className="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col">
+                      <CardHeader title="시뮬레이터" className="shrink-0" />
+                      <p className="p-4 py-10 text-center text-sm text-gray-400 dark:text-zinc-500">{growth.name}은(는) 아직 수치를 몰라 계산할 수 없어요.</p>
+                    </div>
+                  )
               ) : coupon ? (
                 <ExpCouponSimulator key={coupon.name} charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} expTable={coupon.data} />
               ) : isMekaberryLike ? (

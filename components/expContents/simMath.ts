@@ -212,6 +212,21 @@ export function calcBlueberryByTarget(startLevel: number, startExpPct: number, t
   return { count: totalCount, gainedExp: Math.round(totalGained), gainPct, finalLevel: lv, finalPct };
 }
 
+/** 한 번에 들어온 경험치가 새 레벨의 필요량보다 커서 남은 몫이 레벨을 더 넘길 때 — 레벨 경계를 넘으며 정리한다.
+ *  평소 교환권은 한 개가 한 레벨보다 작아 돌지 않는다. 하이퍼 성장 비약처럼 한 번에 여러 레벨 몫이 들어오는 경우만 돈다.
+ *  passed = 넘어온 레벨들의 required 합(버닝으로 건너뛴 레벨은 안 센다) */
+export function settleOverflow(lv: number, absExp: number, beyond: boolean): { lv: number; absExp: number; passed: number } {
+  let passed = 0;
+  for (;;) {
+    const req = LEVEL_EXP[lv]?.required;
+    if (!req || absExp < req) break;
+    absExp -= req;
+    passed += req;
+    lv += beyondJump(lv, beyond);
+  }
+  return { lv, absExp, passed };
+}
+
 // EXP 교환권은 종류가 늘어도 계산이 동일하고 레벨별 경험치 테이블만 다르다 → expTable로 주입
 export function calcCouponByCount(startLevel: number, startExpPct: number, count: number, beyond: boolean, expTable: Record<number, number> = SUPER_EXP_COUPON) {
   let lv = startLevel;
@@ -230,6 +245,7 @@ export function calcCouponByCount(startLevel: number, startExpPct: number, count
       totalGained += actualExp;
       absExp = actualExp - expToNext;
       lv += beyondJump(lv, beyond);
+      ({ lv, absExp } = settleOverflow(lv, absExp, beyond));
     } else {
       const gained = remaining * couponExp;
       totalGained += gained;
@@ -259,6 +275,7 @@ export function calcCouponByTarget(startLevel: number, startExpPct: number, targ
     totalGained += actualExp;
     absExp = actualExp - expToNext;
     lv += beyondJump(lv, beyond);
+    ({ lv, absExp } = settleOverflow(lv, absExp, beyond));
   }
   const finalPct = finalPctOf(lv, absExp);
   const gainPct = (lv - startLevel) * 100 + finalPct - startExpPct;
