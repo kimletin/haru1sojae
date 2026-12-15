@@ -85,6 +85,7 @@ export const ASSET_SLUGS: Record<string, string> = {
   "한계 수련": "LimitTraining",
   "사냥터 버닝": "Burning",
   "마스터라벨 성장 플러스": "MasterLabelPlus",
+  "챌린저스 EXP 패스": "ChallengersExpPass",
   "먹그늘 나비": "1",
   "먹자국 담비": "2",
   "메소": "Meso",
