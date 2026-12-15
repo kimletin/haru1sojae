@@ -139,18 +139,6 @@ export function getExpBonusMult(inputs: InputValues): number {
   return 1 + (inputs.expBonus ?? 0) / 100;
 }
 
-/** 룬 단계별 추가 경험치 % — index가 runeStage(0=없음 / 1=일반 / 2=축복) */
-export const RUNE_STAGES = [
-  { label: '없음',     pct: 0 },
-  { label: '일반 룬',   pct: 100 },
-  { label: '축복의 룬', pct: 200 },
-] as const;
-
-/** 고른 룬의 % */
-export function getRunePct(inputs: InputValues): number {
-  return RUNE_STAGES[inputs.runeStage]?.pct ?? 0;
-}
-
 /** 부스터 경험치에 쓰는 배율 — 추가 경험치 + 룬 + 버닝. 셋 다 덧셈이다.
  *
  *  부스터는 도핑 항목들과 셈이 다르다. 도핑은 '이걸 더 켜면 얼마가 더 들어오나'라
@@ -164,9 +152,11 @@ export function getBoosterExpMult(inputs: InputValues): number {
 }
 
 /** 부스터가 받는 보너스 합(%) — 추가 경험치 + 룬 + 버닝.
- *  셋 다 덧셈이라 화면에는 합계 하나만 보여 주면 된다(표·시뮬레이터의 입력칸이 이 값이다). */
+ *  셋 다 덧셈이라 화면에는 합계 하나만 보여 주면 된다(표·시뮬레이터의 입력칸이 이 값이다).
+ *  ⚠️ 룬은 단계(없음/일반/축복) 대신 %를 직접 받는다 — 이벤트로 룬 경험치가 늘어나는 때가 있어
+ *     고정 표를 두면 그 기간에 틀린 값이 된다(2026-12-15에 버튼 3개에서 바꿨다). */
 export function getBoosterBonusPct(inputs: InputValues): number {
-  return (inputs.expBonus ?? 0) + getRunePct(inputs) + (inputs.burningPct ?? 0);
+  return (inputs.expBonus ?? 0) + (inputs.runePct ?? 0) + (inputs.burningPct ?? 0);
 }
 
 /** 보너스 합(%) → 배율. 캐릭터 없이 숫자만으로 계산할 때 쓴다

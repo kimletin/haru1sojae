@@ -45,7 +45,10 @@ export interface InputValues {
    *  최종 데미지 감소는 '같은 마릿수를 잡는 데 걸리는 시간'만 늘리고 경험치 총량은 그대로라
    *  시간 축이 없는 이 계산기에는 들어가지 않는다 — 표에서는 늘 7단계가 제일 좋게 나온다. */
   limitTrainingStage: number;
-  runeStage: number;           // 룬 (0=없음 / 1=일반 / 2=축복) — 부스터 경험치에만 더해진다
+  /** 부스터를 쓸 때 밟고 있는 룬의 추가 경험치 % — 부스터 경험치에만 더해진다.
+   *  단계 선택이 아니라 숫자인 이유는 이벤트로 룬 경험치가 늘어나는 기간이 있기 때문이다
+   *  (기본 100 = 평소의 일반 룬). 구 필드 runeStage는 PageClient.loadPresets가 옮겨 준다. */
+  runePct: number;
   burningPct: number;          // 버닝 필드 추가 경험치 % — 룬과 같은 칸에 더해진다
   boosterRate: number;          // 보약
 }

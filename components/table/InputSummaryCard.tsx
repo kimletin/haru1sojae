@@ -66,7 +66,7 @@ export default function InputSummaryCard({ inputs, meta: _meta, onEditInfo }: Pr
         <Cell label="일 평균 재획" icon="소재비">{toTimeStr(inputs.dailySessions)}</Cell>
         {/* 룬·버닝은 뺀 값 — 부스터에만 더해지는 둘과 달리 이건 사냥 경험치 전반에 걸린다.
             아이콘은 정보 수정 창의 '추가 경험치' 줄과 같은 걸 쓴다 */}
-        <Cell label="추가 경험치" icon="추가 경험치 50%">{inputs.expBonus.toLocaleString('ko-KR')}%</Cell>
+        <Cell label="추가 경험치" icon="추가 경험치">{inputs.expBonus.toLocaleString('ko-KR')}%</Cell>
 
         <Cell label="30분 부스터" icon="VIP 부스터">{inputs.booster30min}개</Cell>
         <Cell label="1일 부스터" icon="VIP 부스터">{inputs.booster1day}개</Cell>
@@ -77,7 +77,9 @@ export default function InputSummaryCard({ inputs, meta: _meta, onEditInfo }: Pr
           {canLimitTrain(inputs) ? `${inputs.limitTrainingStage}단계` : '-'}
         </Cell>
 
-        <Cell label="몬스터파크" icon={inputs.monsterParkZone}>{inputs.monsterParkZone}</Cell>
+        {/* 라벨은 '몬파'로 줄인다 — 지역 이름('울티마 폴리스')이 값으로 들어가는 칸이라
+            라벨까지 길면 값이 밀린다. 효율표 항목명에서도 이미 쓰는 축약이다. */}
+        <Cell label="몬파" icon={inputs.monsterParkZone}>{inputs.monsterParkZone}</Cell>
         <Cell label="에픽 던전" icon={inputs.epicDungeonZone}>{epicZoneShortLabel(inputs.epicDungeonZone)}</Cell>
 
         {/* 사냥터 이름이 제일 길다('울티마 폴리스 칼리고 나루터 1') — 한 행을 다 줘서 안 잘리게 */}

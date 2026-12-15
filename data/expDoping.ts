@@ -105,6 +105,8 @@ export const EXP_DOPING: readonly DopingGroup[] = [
           { key: 'vipCoupon',  name: 'VIP 경험치 쿠폰', short: 'VIP 쿠폰', icon: 'VIP 경험치 쿠폰', input: 'check', pct: 15 },
           { key: 'extremeGold',name: '익스트림 골드',    icon: '익스트림 골드', input: 'check', pct: 10 },
           { key: 'azmoth',     name: '아즈모스 영약',    icon: '아즈모스 영약', input: 'check', pct: 20 },
+          // 종류마다 %가 달라 체크로는 못 담는다 — 숫자로 받는다
+          { key: 'championBlessing', name: '챔피언의 가호', icon: '챔피언의 가호', input: 'percent' },
         ],
       }],
     ],

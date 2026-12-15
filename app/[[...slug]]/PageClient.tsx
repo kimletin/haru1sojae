@@ -64,6 +64,17 @@ function makeDefaultPresets(): InputValues[] {
   return Array.from({ length: NUM_PRESETS }, () => ({ ...DEFAULT_INPUTS }));
 }
 
+/** 저장해 둔 슬롯을 지금 쓰는 필드로 옮긴다. 기본값을 덮어쓰기만 하므로 없는 필드는 그냥 지나간다.
+ *
+ *  - runeStage(0=없음 / 1=일반 / 2=축복) → runePct(%): 이벤트로 룬 경험치가 늘어나는 때가 있어
+ *    수치 입력으로 바꿨다(2026-12-15). 옮기지 않으면 축복의 룬을 고른 사람이 기본값 100%로 깎인다. */
+const RUNE_STAGE_PCT = [0, 100, 200];
+function migrate(p: InputValues & { runeStage?: number }): InputValues {
+  const { runeStage, ...rest } = p;
+  if (runeStage !== undefined) rest.runePct = RUNE_STAGE_PCT[runeStage] ?? 0;
+  return rest;
+}
+
 function loadPresets(): { presets: InputValues[]; active: number; names: string[] } {
   try {
     const savedPresets = localStorage.getItem(PRESETS_KEY);
@@ -76,7 +87,7 @@ function loadPresets(): { presets: InputValues[]; active: number; names: string[
     if (savedPresets) {
       const parsed = JSON.parse(savedPresets);
       if (Array.isArray(parsed) && parsed.length === NUM_PRESETS) {
-        return { presets: parsed.map(p => (p ? { ...DEFAULT_INPUTS, ...p } : { ...DEFAULT_INPUTS })), active, names };
+        return { presets: parsed.map(p => (p ? migrate({ ...DEFAULT_INPUTS, ...p }) : { ...DEFAULT_INPUTS })), active, names };
       }
     }
   } catch {}
