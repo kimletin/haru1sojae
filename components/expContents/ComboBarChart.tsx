@@ -88,6 +88,8 @@ export default function ComboBarChart({ result, reason, empty }: Props) {
     <div className="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col">
       <CardHeader title="결과" className="shrink-0" />
       <div className="p-4">
+        {/* 막대 그래프 제목 — 왼쪽 카드의 '레벨업 루트' 제목과 같은 모양 */}
+        <p className="text-sm font-bold text-orange-500 dark:text-orange-400 mb-3">경험치 비중</p>
         {!hasData ? (
           // 올린 경험치가 없어도 막대 자리는 보여 준다 — 비어 있는 틀(실선) + 안내. 막대와 오른쪽 내용을 한 덩어리로 카드 가운데에 둔다
           <div className="flex items-center w-fit mx-auto">
