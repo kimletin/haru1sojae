@@ -6,7 +6,7 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
-    date: '2026.12.15.',
+    date: '2026.12.16.',
     title: 'KMST ver.1.2.209 업데이트',
     items: [
       '캐릭터 레벨 범위를 350으로 확장',
@@ -15,7 +15,8 @@ export const UPDATES: UpdateEntry[] = [
       '혹한의 폭실리언 결정, 골드리치의 저금통 경험치표 및 시뮬레이터 추가',
       '사막에 눈이 내리면 잠수맵 추가',
       'VIP 사우나 경험치 2.2배 상향 반영',
-      '시뮬레이터 탭에 부스터 메뉴 추가',
+      '시뮬레이터에 부스터, 성장의 비약 추가',
+      '시뮬레이터에 종합 계산기(BETA) 추가',
       '챌린저스 EXP 패스 추가',
       '상급 EXP 교환권 300레벨 이상 구간 추가',
       '시뮬레이터에 버닝 BEYOND MAX 추가',
