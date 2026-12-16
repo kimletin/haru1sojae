@@ -106,18 +106,12 @@ export interface CharMeta {
   holySymbolBonus: number | null;
   /** 솔 야누스의 경험치 획득량 % — 모달의 '솔 야누스' 칸 */
   solJanusBonus: number | null;
+  /** 마스터라벨 성장 플러스 % — 모달의 '성장 플러스' 칸 */
+  masterLabelExpBonus: number | null;
   /** 그랜드 어센틱 심볼 symbol_exp_rate 합계 — 모달의 '그랜드 어센틱 심볼' 칸 */
   grandAuthenticExpBonus: number | null;
   /** 성장 레벨 11 이상 어센틱 심볼 개당 10% 합계 — 모달의 '어센틱 심볼' 칸 */
   authenticExpBonus: number | null;
-  /** 칭호 프리셋 중 '추가 경험치 +n%' 최대 — 모달의 '칭호' 칸 */
-  titleExpBonus: number | null;
-  /** 정령의 펜던트 'n%의 추가 경험치' — 모달의 '정펜' 칸 (일반 30 / MVP 블랙 60) */
-  pendantExpBonus: number | null;
-  /** 혈맹의 반지 본인 착용분 % — 모달의 '혈반' 칸 (일반 10 / MVP 블랙 20) */
-  bloodRingExpBonus: number | null;
-  /** EXP 부스트 링 % — 모달의 '부스트링' 칸 (일반 15 / MVP 블랙 30) */
-  boostRingExpBonus: number | null;
   skillUpdatedAt: number | null;
   manualExpRate: number | null;
   masterLabelCount: number | null;  // API가 조회한 실제 착용 개수 (입력값과 별개, 표시용)

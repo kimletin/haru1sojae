@@ -22,10 +22,6 @@ export interface ExpBonusResult {
   grandAuthenticExpBonus: number;
   /** 성장 레벨 11 이상인 어센틱 심볼의 '추가 경험치 획득 +n%' 합계 (6개면 60%) */
   authenticExpBonus: number;
-  /** 칭호 프리셋 중 '추가 경험치 +n%'가 가장 큰 값 */
-  titleExpBonus: number;
-  /** 장비 프리셋 중 정령의 펜던트 'n%의 추가 경험치'가 가장 큰 값 */
-  pendantExpBonus: number;
 }
 
 /** 공격대원 효과 — 「경험치 획득량 n% 증가」 */
@@ -39,11 +35,6 @@ const ARTIFACT_EXP = /추가 경험치 획득\s*(\d+(?:\.\d+)?)\s*%\s*증가/g;
 /** 어센틱 심볼 — 「추가 경험치 획득 +10%」.
  *  ⚠️ 아티팩트와 앞글자가 같지만 이쪽은 '증가'가 없고 '+'가 붙는다. 그 '+' 하나로 갈린다. */
 const SYMBOL_EXP = /추가 경험치 획득\s*\+\s*(\d+(?:\.\d+)?)\s*%/g;
-/** 칭호 — 「추가 경험치 +100%」. '획득'도 '증가'도 없어 위 둘과 겹치지 않는다. */
-const TITLE_EXP = /추가 경험치\s*\+\s*(\d+(?:\.\d+)?)\s*%/g;
-/** 정령의 펜던트 — 「착용 시 60%의 추가 경험치 효과를 얻습니다」. 숫자가 문구 앞에 온다. */
-const PENDANT_EXP = /(\d+(?:\.\d+)?)\s*%의 추가 경험치/g;
-
 /** 중첩된 응답에서 문자열만 전부 끌어모은다.
  *  효과가 문자열 배열로 올지 { stat_field_effect } 꼴의 객체로 올지가 엔드포인트마다 달라서
  *  필드 모양을 박아두지 않는다 — 넥슨이 모양을 바꿔도 수치를 놓치지 않게. */
@@ -70,30 +61,14 @@ function sumPct(strings: string[], re: RegExp): number {
  *  ⚠️ 배열은 원소 단위로 풀어 보므로 '한 프리셋 안에 경험치 항목이 둘'이면 합이 아니라 각각으로
  *     본다. 지금은 유니온·하이퍼스탯 모두 프리셋당 경험치 항목이 하나라 결과가 같다. */
 function maxOverPresets(data: Record<string, unknown>, re: RegExp): number {
-  return maxOverFields(data, /preset/i, re, true);
-}
-
-/** 이름이 keyRe에 걸리는 최상위 필드를 각각 한 벌로 보고 그중 최대를 고른다.
- *  유니온 배치·하이퍼스탯은 '…preset…' 필드를, 칭호는 title·title_preset1~3을,
- *  정펜은 item_equipment·item_equipment_preset_1~3을 한 벌씩 본다.
- *
- *  ⚠️ 배열은 원소 단위로 풀지 않고 한 벌로 묶어 합산한다 — 장비 프리셋은 한 벌(= 배열 하나)이
- *     통째로 갈아끼워지기 때문. 유니온처럼 배열 하나가 여러 프리셋인 경우는 아래 spread로 푼다. */
-function maxOverFields(data: Record<string, unknown>, keyRe: RegExp, re: RegExp, splitArrays = false): number {
   const groups: unknown[] = [];
   for (const [key, value] of Object.entries(data)) {
-    if (!keyRe.test(key)) continue;
-    if (splitArrays && Array.isArray(value)) groups.push(...value);
+    if (!/preset/i.test(key)) continue;
+    if (Array.isArray(value)) groups.push(...value);
     else groups.push(value);
   }
-
-  // 해당 필드가 아예 없으면 응답 전체에서 찾는다(프리셋 없이 효과만 주는 경우)
-  if (groups.length === 0) {
-    if (!splitArrays) return 0;
-    const all: string[] = [];
-    collectStrings(data, all);
-    return sumPct(all, re);
-  }
+  // 프리셋 필드가 아예 없으면 응답 전체에서 찾는다(프리셋 없이 효과만 주는 경우)
+  if (groups.length === 0) groups.push(data);
 
   let best = 0;
   for (const group of groups) {
@@ -107,14 +82,6 @@ function maxOverFields(data: Record<string, unknown>, keyRe: RegExp, re: RegExp,
 /** 하이퍼스탯 '획득 경험치'. stat_increase가 「획득 경험치 10.0% 증가」 꼴로 오고, 찍지 않은
  *  칸은 stat_increase가 null이라 문자열만 모아 보면 저절로 빠진다. 문구는 배치 효과와 같다. */
 const parseHyperStat = (data: Record<string, unknown>) => maxOverPresets(data, PLACEMENT_EXP);
-
-/** 칭호 '추가 경험치 +n%' — 지금 낀 프리셋이 제일 좋다는 보장이 없어 1~3 중 최대로 본다.
- *  (disable_flag는 보지 않는다 — 끼워 쓸 수 있는 칭호면 쓴다고 본다.) */
-const parseTitle = (data: Record<string, unknown>) => maxOverFields(data, /^title/, TITLE_EXP);
-
-/** 정령의 펜던트 — 일반 30% / MVP 블랙 60%처럼 종류마다 달라 설명문에서 수치를 읽는다.
- *  슬롯 이름이 아니라 문구로 찾는다 — 「n%의 추가 경험치」는 정펜에만 쓰이는 어형이다. */
-const parsePendant = (data: Record<string, unknown>) => maxOverFields(data, /^item_equipment/, PENDANT_EXP);
 
 const GRAND_SYMBOL = '그랜드';
 const AUTHENTIC_SYMBOL = '어센틱심볼';
@@ -174,7 +141,7 @@ export async function GET(req: NextRequest) {
     const next = { revalidate: 60 };
     // 추가 경험치 모달을 채우는 소스를 한 라우트에 모은다 — 라우트를 늘리면 조회 한 번당
     // Vercel 함수 호출이 그만큼 늘어난다. (넥슨 쪽 호출은 늘지만 그건 Vercel 과금 대상이 아니다.)
-    const [res, artifactRes, hyperRes, symbolRes, itemRes] = await Promise.all([
+    const [res, artifactRes, hyperRes, symbolRes] = await Promise.all([
       fetchWithTimeout(
         `https://open.api.nexon.com/maplestory/v1/user/union-raider?ocid=${encodeURIComponent(ocid)}`,
         { headers, next }
@@ -192,11 +159,6 @@ export async function GET(req: NextRequest) {
         `https://open.api.nexon.com/maplestory/v1/character/symbol-equipment?ocid=${encodeURIComponent(ocid)}`,
         { headers, next }
       ).catch(() => null),
-      // 칭호와 정펜이 같은 응답에 들어 있어 한 번만 부른다
-      fetchWithTimeout(
-        `https://open.api.nexon.com/maplestory/v1/character/item-equipment?ocid=${encodeURIComponent(ocid)}`,
-        { headers, next }
-      ).catch(() => null),
     ]);
 
     if (!res.ok) {
@@ -208,8 +170,6 @@ export async function GET(req: NextRequest) {
     collectStrings(data.union_raider_stat, raiderStrings);
 
     const symbols: RawSymbol[] = symbolRes?.ok ? ((await symbolRes.json()).symbol ?? []) : [];
-    // 칭호·정펜은 응답이 같아 한 번만 읽어 둘이 나눠 쓴다
-    const itemData: Record<string, unknown> = itemRes?.ok ? await itemRes.json() : {};
 
     const result: ExpBonusResult = {
       raiderExpBonus: sumPct(raiderStrings, RAIDER_EXP),
@@ -218,8 +178,6 @@ export async function GET(req: NextRequest) {
       hyperStatExpBonus: hyperRes?.ok ? parseHyperStat(await hyperRes.json()) : 0,
       grandAuthenticExpBonus: parseGrandAuthentic(symbols),
       authenticExpBonus: parseAuthentic(symbols),
-      titleExpBonus: parseTitle(itemData),
-      pendantExpBonus: parsePendant(itemData),
     };
     return NextResponse.json(result);
   } catch (e) {

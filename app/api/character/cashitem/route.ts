@@ -14,26 +14,6 @@ function fetchWithTimeout(url: string, options: RequestInit) {
 interface CashItem {
   cash_item_label: string | null;
   date_option_expire: string | null;
-  cash_item_description?: string | null;
-}
-
-/** 혈맹의 반지 — 「사냥 시 20%의 혈맹 보너스 경험치」.
- *  ⚠️ 같은 설명문에 「1인 추가 착용 시 25% 보너스 경험치」처럼 숫자가 넷 더 붙어 있다.
- *     조사 '의'와 '혈맹'이 함께 붙은 첫 문장만 이 패턴에 걸리므로 파티원 수에 안 휘둘린다.
- *     (파티 상황을 알 수 없으니 본인 착용분만 센다.) */
-const BLOOD_RING_EXP = /(\d+(?:\.\d+)?)\s*%의 혈맹 보너스 경험치/;
-/** EXP 부스트 링 — 「효과를 받아 30% 추가 경험치를 획득한다」. 일반 15% / MVP 블랙 30%. */
-const BOOST_RING_EXP = /효과를 받아\s*(\d+(?:\.\d+)?)\s*%\s*추가 경험치/;
-
-/** 착용 중인 캐시 장비 설명문에서 경험치 %를 읽는다.
- *  혈반·부스트링은 둘 다 한 개만 착용되므로 최대 한 건이지만, 만에 하나 둘이 잡히면 큰 쪽을 쓴다. */
-function parseRingExp(items: CashItem[], re: RegExp): number {
-  let best = 0;
-  for (const it of items) {
-    const m = String(it.cash_item_description ?? '').match(re);
-    if (m) best = Math.max(best, parseFloat(m[1]));
-  }
-  return best;
 }
 
 /** 능력치 유효 기간이 남아 있는지.
@@ -77,13 +57,7 @@ export async function GET(req: NextRequest) {
     const worldShare = String(data.world_share_master_label_activate_flag ?? '0') === '1';
     const items: CashItem[] = (worldShare ? data.world_share_master_label_base : data.cash_item_equipment_base) ?? [];
 
-    // 혈반·부스트링은 프리셋에 못 넣고 base에만 들어가므로 월드 공유 분기와 무관하게 base를 본다
-    const base: CashItem[] = data.cash_item_equipment_base ?? [];
-    return NextResponse.json({
-      masterLabelCount: countMasterLabel(items),
-      bloodRingExpBonus: parseRingExp(base, BLOOD_RING_EXP),
-      boostRingExpBonus: parseRingExp(base, BOOST_RING_EXP),
-    });
+    return NextResponse.json({ masterLabelCount: countMasterLabel(items) });
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') {
       return NextResponse.json({ error: 'API 응답 시간이 초과됐습니다' }, { status: 504 });

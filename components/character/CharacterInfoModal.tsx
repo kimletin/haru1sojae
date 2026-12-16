@@ -8,8 +8,8 @@ import { lockScroll, unlockScroll } from '@/lib/scrollLock';
 
 interface Props {
   charName: string;
-  /** API가 읽어 온 추가 경험치 값들 (도핑 key → %) */
-  expBonusAuto?: ExpBonusAuto;
+  /** API가 읽어 온 패시브/스킬 값들 (도핑 key → %). API 정보가 없는 캐릭터면 null */
+  expBonusAuto?: ExpBonusAuto | null;
   initialInputs: InputValues;
   onApply: (inputs: InputValues) => void;
   onClose: () => void;

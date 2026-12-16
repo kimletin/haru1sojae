@@ -44,6 +44,10 @@ export interface DopingGroup {
   rows: readonly DopingRow[];
 }
 
+/** 마스터라벨 성장 플러스의 추가 경험치 % (index = 0차 스킬 레벨 = 착용 부위 수).
+ *  효율표의 성장 플러스 행(lib/calculator.ts)도 이 표를 쓴다. */
+export const MASTER_LABEL_PLUS_PCT: readonly number[] = [0, 25, 40, 55, 70, 100];
+
 // n배 쿠폰은 '전체 배수'라 추가분은 (n - 1)배다.
 // 3배 → +200%, 4배 → +300%가 기존 효율표 수치와 맞아 5배도 같은 규칙으로 뒀다.
 const coupon = (mult: number, key: string, icon?: string): DopingItem => ({
@@ -70,9 +74,14 @@ export const EXP_DOPING: readonly DopingGroup[] = [
           { key: 'solJanus',     name: '솔 야누스',        icon: '솔 야누스',   input: 'percent' },
           { key: 'loadedDice',   name: '로디드 다이스',    icon: '로디드 다이스', input: 'percent' },
           { key: 'hyperStat',    name: '하이퍼스탯',       icon: '하이퍼스탯',  input: 'percent' },
+        ],
+      }],
+      [{
+        items: [
           { key: 'grandAuthentic', name: '그랜드 어센틱 심볼', short: '그랜드 어센틱', icon: '그랜드 어센틱 심볼', input: 'percent' },
           { key: 'authentic',    name: '어센틱 심볼',      short: '어센틱',    icon: '어센틱 심볼', input: 'percent' },
           { key: 'boyak',        name: '보약',             icon: '보약',       input: 'percent' },
+          { key: 'masterLabelPlus', name: '마스터라벨 성장 플러스', short: '성장 플러스', icon: '마스터라벨 성장 플러스', input: 'percent' },
         ],
       }],
     ],
@@ -117,7 +126,7 @@ export const EXP_DOPING: readonly DopingGroup[] = [
       [{
         items: [
           // 칭호·정펜·혈반·부스트링은 종류마다 %가 달라(일반 / MVP 블랙 / BLACK SPELL 등)
-          // 체크로는 못 담는다 — 전부 숫자로 받고 API가 읽어 채운다
+          // 체크로는 못 담는다 — 전부 사용자가 숫자로 적는다
           { key: 'title',     name: '칭호',            icon: '부티크 사냥 칭호', input: 'percent' },
           { key: 'jeongpen',  name: '정령의 펜던트',    short: '정펜',   icon: '정령의 펜던트', input: 'percent' },
           { key: 'bloodRing', name: '혈맹의 반지',      short: '혈반',   icon: '혈맹의 반지',   input: 'percent' },
@@ -200,10 +209,8 @@ export interface ExpBonusSource {
   hyperStatExpBonus?: number | null;
   grandAuthenticExpBonus?: number | null;
   authenticExpBonus?: number | null;
-  titleExpBonus?: number | null;
-  pendantExpBonus?: number | null;
-  bloodRingExpBonus?: number | null;
-  boostRingExpBonus?: number | null;
+  /** 0차 스킬 '마스터라벨 성장 플러스' */
+  masterLabelExpBonus?: number | null;
 }
 
 /** API 칸 → 어느 응답 필드에서 오는지. 이 표가 '저장하지 않는 칸' 목록의 근거이기도 하다. */
@@ -218,43 +225,33 @@ const AUTO_SOURCES = [
   ['hyperStat',      'hyperStatExpBonus'],
   ['grandAuthentic', 'grandAuthenticExpBonus'],
   ['authentic',      'authenticExpBonus'],
-  ['title',          'titleExpBonus'],
-  ['jeongpen',       'pendantExpBonus'],
-  ['bloodRing',      'bloodRingExpBonus'],
-  ['boostRing',      'boostRingExpBonus'],
+  ['masterLabelPlus', 'masterLabelExpBonus'],
 ] as const satisfies readonly (readonly [string, keyof ExpBonusSource])[];
 
-/** API에서 읽어 오는 칸들 — localStorage에 저장하지 않는다.
- *  저장해 두면 심볼을 키우거나 칭호를 바꿨을 때 옛 값이 남아 '따로 갱신'이 필요해진다.
- *  매번 API에서 받으면 낡을 일 자체가 없어 캐릭터 갱신(1분 쿨다운) 하나로 끝난다. */
+/** '패시브/스킬' 칸들 — 캐릭터를 API로 불러온 경우 API 값만 쓴다(수정 불가, 저장 안 함).
+ *  저장해 두면 심볼을 키웠을 때 옛 값이 남아 '갱신'과 '직접 입력'이 섞인다.
+ *  나머지(도핑·기타)는 거꾸로 API에서 읽지 않고 사용자가 고른 값만 저장해 쓴다. */
 export const AUTO_KEYS: ReadonlySet<string> = new Set<string>([
   CHALLENGERS_KEY, LOADED_DICE_KEY, ...AUTO_SOURCES.map(([key]) => key),
 ]);
 
-/** 저장할 칸만 남긴다 — 소모품(도핑)·PC방, 그리고 사용자가 API 값과 다르게 고친 칸.
- *
- *  API 칸을 무조건 버리면 손으로 고친 값이 적용 직후 사라진다(저장이 안 돼 다음 계산에서
- *  API 값으로 되돌아간다). 그래서 'API가 말한 값과 같은 칸'만 안 저장한다 —
- *  그 칸은 계속 API를 따라가고, 고친 칸은 고친 대로 남는다.
- *  다시 API를 따르게 하려면 그 칸을 API 값으로 되돌리거나 '초기화'를 누르면 된다. */
-export function pickStoredDoping(selection: Record<string, number>, auto: ExpBonusAuto = {}): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [key, v] of Object.entries(selection)) {
-    // auto에 없는 칸은 API가 0으로 읽었거나 못 읽은 것 — 0과 비교하면 된다
-    if (!AUTO_KEYS.has(key) || v !== (auto[key] ?? 0)) out[key] = v;
-  }
-  return out;
+/** 캐릭터가 가진 장비라 '초기화'해도 남기는 직접 입력 칸 */
+export const GEAR_KEYS = ['title', 'jeongpen', 'bloodRing', 'boostRing'] as const;
+
+/** 저장할 칸만 남긴다. auto가 null이면 API 정보가 없는 캐릭터(직접 추가)라 전부 저장한다. */
+export function pickStoredDoping(selection: Record<string, number>, auto: ExpBonusAuto | null): Record<string, number> {
+  if (!auto) return { ...selection };
+  return Object.fromEntries(Object.entries(selection).filter(([key]) => !AUTO_KEYS.has(key)));
 }
 
 /** 저장해 둔 선택 + API가 읽은 값 + 기본 소모품을 합쳐 실제로 쓰는 선택을 만든다.
- *  ⚠️ 순서가 중요하다 — 저장값이 가장 세다(익스트림 골드를 끈 0도, 손으로 고친 홀리 심볼도).
- *     손대지 않은 API 칸은 stored에 없으므로(pickStoredDoping) 늘 최신값이 그대로 들어간다. */
-export function mergeDoping(stored: Record<string, number> | undefined, auto: ExpBonusAuto): Record<string, number> {
-  return { ...DOPING_DEFAULTS, ...auto, ...stored };
+ *  API 캐릭터의 패시브/스킬 칸은 저장값이 남아 있어도(예전에 손으로 고친 값) 버리고 API를 따른다. */
+export function mergeDoping(stored: Record<string, number> | undefined, auto: ExpBonusAuto | null): Record<string, number> {
+  if (!auto) return { ...DOPING_DEFAULTS, ...stored };
+  return { ...DOPING_DEFAULTS, ...pickStoredDoping(stored ?? {}, auto), ...auto };
 }
 
-/** API에서 읽은 값들을 모달 칸(key)에 맞춰 늘어놓는다. 0이나 null인 칸은 넣지 않는다 —
- *  '안 쓴다'와 '못 읽었다'를 구별할 수 없어서, 못 읽은 칸은 사용자가 적게 둔다. */
+/** API에서 읽은 값들을 모달 칸(key)에 맞춰 늘어놓는다. 0이나 null인 칸은 넣지 않는다(합계에선 0). */
 export function expBonusAuto(src: ExpBonusSource | null | undefined): ExpBonusAuto {
   if (!src) return {};
   const out: ExpBonusAuto = {};
