@@ -337,13 +337,13 @@ export function getSuperExpCouponExp(charLevel: number): number {
 //    getVipBoosterExp를 복원하고 거기에도 같은 배율을 걸면 된다.
 
 /** 챌린저스 EXP 패스 — 넥슨캐시 19,800원. 한시 판매(이벤트 BM).
- *  구성품: 블루베리 농장 입장권 23 · VIP 사우나 이용권(30분) 10 · 상급 EXP 교환권 5,000 */
+ *  구성품: 블루베리 농장 입장권 24 · VIP 사우나 이용권(30분) 12 · 상급 EXP 교환권 6,000 */
 const CHALLENGERS_PASS = {
   cash: 19_800,
-  blueberry: 23,
+  blueberry: 24,
   /** 이용권이 30분짜리라 1시간 기준인 getVipSaunaExp의 절반을 센다 */
-  saunaHalfHour: 10,
-  superCoupon: 5_000,
+  saunaHalfHour: 12,
+  superCoupon: 6_000,
 } as const;
 
 /** 챌린저스 EXP 패스 총 경험치 — 구성품 셋을 합친다.
