@@ -228,8 +228,8 @@ export default function ExpContentsTab({
         <div className="flex items-center gap-1 mb-1 font-bold text-orange-600 dark:text-orange-400">{tipIcon}블루베리 농장 팁</div>
         <ul className="space-y-0.5 text-gray-600 dark:text-zinc-300">
           <li>Lv.260–269 = 동렙몹 <span className="font-semibold">475,200마리</span></li>
-          <li>Lv.270–279 = 동렙몹 <span className="font-semibold">712,800마리</span> <span className="text-orange-500 dark:text-orange-400">(전 구간 대비 50% ↑)</span></li>
-          <li>Lv.280 이상 = 279레벨과 동일</li>
+          <li>Lv.270–284 = 동렙몹 <span className="font-semibold">712,800마리</span> <span className="text-orange-500 dark:text-orange-400">(전 구간 대비 50% ↑)</span></li>
+          <li>Lv.285 이상 = 284레벨과 동일</li>
         </ul>
         <p className="mt-1.5 text-gray-700 dark:text-zinc-200">270레벨 이상에서 가중치가 <span className="font-bold text-orange-600 dark:text-orange-400">50% 상승</span>하므로, 블루베리 입장권은 가급적 <span className="font-bold text-orange-600 dark:text-orange-400">270레벨 이상</span>에서 사용을 추천합니다.</p>
       </div>

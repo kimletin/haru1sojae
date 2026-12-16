@@ -7,7 +7,7 @@
 //    표를 즉석에서 만든다(resolveCombo). 아래 COMBO_CONTENTS에는 고정 표를 가진 것만 둔다.
 //
 // 표는 전부 레벨이 오를수록 값이 커지고 어느 레벨부터 같아진다(몹 경험치가 Lv.309에서 멈춰서,
-// 블루베리는 Lv.279 상한이라). 그래서 '언제 먹느냐'가 결과를 바꾼다 — 순서 탐색은 simMath 참고.
+// 블루베리는 Lv.284 상한이라). 그래서 '언제 먹느냐'가 결과를 바꾼다 — 순서 탐색은 simMath 참고.
 
 import { DIVE_MAP_EXP } from '@/data/vipSauna';
 import { DESERT_SNOW_EXP } from '@/data/desertSnow';
