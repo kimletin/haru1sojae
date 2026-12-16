@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { MASTER_LABEL_PLUS_PCT } from '@/data/expDoping';
 
 const TIMEOUT_MS = 8000;
 
@@ -28,6 +29,8 @@ export interface SkillBuffResult {
   holySymbolBonus: number;
   /** 솔 야누스의 경험치 획득량 % — 모달의 '솔 야누스' 칸 */
   solJanusBonus: number;
+  /** 마스터라벨 성장 플러스 % — 모달의 '성장 플러스' 칸 */
+  masterLabelExpBonus: number;
 }
 
 /** 스킬에서 경험치를 읽을 때 쓰는 문구 — 「경험치 획득량 n% 증가」 */
@@ -229,7 +232,15 @@ function parseBonuses(skills: { skill_name: string; skill_effect: string | null;
     // 아래 셋은 다른 엔드포인트/다른 grade라 GET에서 덮어쓴다
     linkExpBonus: 0, linkExpLevel: 0,
     holySymbolBonus: 0, solJanusBonus: 0,
+    masterLabelExpBonus: 0,
   };
+}
+
+/** 마스터라벨 성장 플러스(0차) — skill_effect가 비어 있고 %도 안 적혀 와서 스킬 레벨로 정한다 */
+function parseMasterLabelPlus(skills: { skill_name: string; skill_level?: number }[]): number {
+  const skill = skills.find(s => String(s.skill_name ?? '').replace(/\s+/g, '') === '마스터라벨성장플러스');
+  const level = Math.min(Math.max(Number(skill?.skill_level) || 0, 0), MASTER_LABEL_PLUS_PCT.length - 1);
+  return MASTER_LABEL_PLUS_PCT[level];
 }
 
 /** 추가로 훑는 스킬 등급.
@@ -275,7 +286,7 @@ export async function GET(req: NextRequest) {
     }
 
     const data = await res.json();
-    const skills: { skill_name: string; skill_effect: string | null; skill_icon: string | null }[] = data.character_skill ?? [];
+    const skills: { skill_name: string; skill_effect: string | null; skill_icon: string | null; skill_level?: number }[] = data.character_skill ?? [];
     const result: SkillBuffResult = parseBonuses(skills);
 
     if (linkRes?.ok) {
@@ -293,6 +304,7 @@ export async function GET(req: NextRequest) {
     }
     result.holySymbolBonus = parseHolySymbol(pooled);
     result.solJanusBonus = parseNamedExp(pooled, SOL_JANUS_NAME);
+    result.masterLabelExpBonus = parseMasterLabelPlus(skills);
 
     return NextResponse.json(result);
   } catch (e) {

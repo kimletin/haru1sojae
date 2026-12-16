@@ -41,7 +41,7 @@ export default function CharacterSearchModal({ onConfirm, onClose, getInitialInp
   // 추가 시점에 실제 착용 개수를 미리 조회한다 — 없으면 사용자가 감으로 눌러 수동값이 고정돼 버린다
   const [apiMasterLabel, setApiMasterLabel] = useState<number | null>(null);
   // 추가 시점에 추가 경험치도 같이 읽어 둔다 — 추가하자마자 효율표 숫자가 맞게 나오도록
-  const [apiExpBonus, setApiExpBonus] = useState<ExpBonusAuto>({});
+  const [apiExpBonus, setApiExpBonus] = useState<ExpBonusAuto | null>(null);
 
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -103,11 +103,11 @@ export default function CharacterSearchModal({ onConfirm, onClose, getInitialInp
   const handleNextFromSearch = async () => {
     if (!result) return;
     setApiMasterLabel(null);
-    setApiExpBonus({});
+    setApiExpBonus(null);
     if (result.ocid) {
       setLoading(true);
       const ocid = encodeURIComponent(result.ocid);
-      // 셋을 한 번에 — 마스터라벨과 혈반·부스트링은 같은 응답(cashitem)에서 같이 나온다
+      // 마스터라벨(cashitem)과 패시브/스킬(skill·expbonus)을 한 번에
       const [cash, skill, exp] = await Promise.all([
         fetch(`/api/character/cashitem?ocid=${ocid}`).then(r => r.json()).catch(() => null),
         fetch(`/api/character/skill?ocid=${ocid}`).then(r => r.json()).catch(() => null),
@@ -121,16 +121,13 @@ export default function CharacterSearchModal({ onConfirm, onClose, getInitialInp
         linkExpBonus: skill?.linkExpBonus,
         holySymbolBonus: skill?.holySymbolBonus,
         solJanusBonus: skill?.solJanusBonus,
+        masterLabelExpBonus: skill?.masterLabelExpBonus,
         unionRaiderExpBonus: exp?.raiderExpBonus,
         unionPlaceExpBonus: exp?.placementExpBonus,
         unionArtifactExpBonus: exp?.artifactExpBonus,
         hyperStatExpBonus: exp?.hyperStatExpBonus,
         grandAuthenticExpBonus: exp?.grandAuthenticExpBonus,
         authenticExpBonus: exp?.authenticExpBonus,
-        titleExpBonus: exp?.titleExpBonus,
-        pendantExpBonus: exp?.pendantExpBonus,
-        bloodRingExpBonus: cash?.bloodRingExpBonus,
-        boostRingExpBonus: cash?.boostRingExpBonus,
       }));
       setLoading(false);
     }
@@ -142,6 +139,9 @@ export default function CharacterSearchModal({ onConfirm, onClose, getInitialInp
   const handleNextFromManual = () => {
     const err = getFirstError();
     if (err) { setActiveError(err); return; }
+    // 앞서 검색했던 캐릭터의 API 값이 남아 따라오지 않게 비운다
+    setApiExpBonus(null);
+    setApiMasterLabel(null);
     setSelectedInfo({
       name: manualName.trim(),
       level: manualLv,

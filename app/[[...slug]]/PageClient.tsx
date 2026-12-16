@@ -21,7 +21,7 @@ import AdSenseScript from '@/components/ui/AdSenseScript';
 import PrivacyTab from '@/components/privacy/PrivacyTab';
 import CharacterSearchModal, { type CharacterInfo } from '@/components/character/CharacterSearchModal';
 import CharacterCard, { type HistoryPoint, type Ranking } from '@/components/table/CharacterCard';
-import { expBonusAuto } from '@/data/expDoping';
+import { expBonusAuto, mergeDoping, sumExpDoping } from '@/data/expDoping';
 import { SunIcon, MoonIcon, TabIcon } from '@/components/ui/Icons';
 import type { CharMeta } from '@/types';
 import { DEFAULT_INPUTS } from '@/data/defaults';
@@ -76,6 +76,36 @@ function migrate(p: InputValues & { runeStage?: number; comboBlocks?: unknown; c
   const { runeStage, comboBlocks: _legacyBlocks, comboBeyond: _legacyBeyond, ...rest } = p;
   if (runeStage !== undefined) rest.runePct = RUNE_STAGE_PCT[runeStage] ?? 0;
   return rest;
+}
+
+/** 칭호·정펜·혈반·부스트링을 API에서 읽던 시절의 값을 직접 입력 칸으로 한 번 옮긴다.
+ *  옮긴 뒤 meta에서 필드를 지우므로 두 번 옮기지 않는다. 사용자가 이미 저장한 칸은 건드리지 않는다. */
+const LEGACY_GEAR_FIELDS = [
+  ['title', 'titleExpBonus'],
+  ['jeongpen', 'pendantExpBonus'],
+  ['bloodRing', 'bloodRingExpBonus'],
+  ['boostRing', 'boostRingExpBonus'],
+] as const;
+
+function migrateGearBonus(metas: (CharMeta | null)[], presets: InputValues[]) {
+  let moved = false;
+  metas.forEach((meta, i) => {
+    const legacy = meta as unknown as Record<string, unknown> | null;
+    if (!legacy || !LEGACY_GEAR_FIELDS.some(([, field]) => field in legacy)) return;
+    const expDoping = { ...presets[i].expDoping };
+    for (const [key, field] of LEGACY_GEAR_FIELDS) {
+      const pct = legacy[field];
+      if (typeof pct === 'number' && pct > 0 && expDoping[key] === undefined) expDoping[key] = pct;
+      delete legacy[field];
+    }
+    presets[i] = { ...presets[i], expDoping };
+    moved = true;
+  });
+  if (!moved) return;
+  try {
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+    localStorage.setItem(CHAR_META_KEY, JSON.stringify(metas));
+  } catch {}
 }
 
 function loadPresets(): { presets: InputValues[]; active: number; names: string[] } {
@@ -291,6 +321,7 @@ export default function Home() {
     try { for (const k of LEGACY_COMBO_KEYS) localStorage.removeItem(k); } catch {}
 
     const { presets, active, names } = loadPresets();
+    migrateGearBonus(metas, presets);
     presetsRef.current = presets;
     activePresetRef.current = active;
     setActivePreset(active);
@@ -468,12 +499,9 @@ export default function Home() {
       linkExpBonus: null,
       holySymbolBonus: null,
       solJanusBonus: null,
+      masterLabelExpBonus: null,
       grandAuthenticExpBonus: null,
       authenticExpBonus: null,
-      titleExpBonus: null,
-      pendantExpBonus: null,
-      bloodRingExpBonus: null,
-      boostRingExpBonus: null,
       skillUpdatedAt: mpBonus > 0 || epBonus > 0 || trBonus > 0 ? Date.now() : null,
       manualExpRate: !info.ocid && info.expRate != null ? info.expRate : null,
       masterLabelCount: null,
@@ -521,14 +549,23 @@ export default function Home() {
     });
   };
 
-  /** 지금 캐릭터의 자동 입력 값. 매 렌더 새 객체를 만들면 CharacterInfoStep의 합계 계산
-   *  effect가 계속 돌아 useMemo로 고정한다.
-   *  ⚠️ 이 값은 저장하지 않는다 — 캐릭터 갱신(REFRESH_COOLDOWN, 1분)이 charMetas를 새로 채우면
-   *     여기서 바로 다시 만들어진다. 그래서 추가 경험치만 따로 갱신할 길을 두지 않는다. */
-  const activeExpBonusAuto = useMemo(
-    () => expBonusAuto({ ...charMetas[activePreset], charClass: charMetas[activePreset]?.class }),
-    [charMetas, activePreset],
-  );
+  /** 지금 캐릭터의 패시브/스킬 값. API 정보가 없는 캐릭터(직접 추가)는 null — 직접 입력한다.
+   *  매 렌더 새 객체를 만들면 CharacterInfoStep의 합계 계산 effect가 계속 돌아 useMemo로 고정한다. */
+  const activeExpBonusAuto = useMemo(() => {
+    const meta = charMetas[activePreset];
+    return meta?.ocid ? expBonusAuto({ ...meta, charClass: meta.class }) : null;
+  }, [charMetas, activePreset]);
+
+  // 저장해 둔 추가 경험치 합계도 API 값을 따라간다 — 정보 수정 창에서 '적용'을 누르지 않아도
+  // F5·슬롯 전환으로 갱신된 값이 입력 정보와 효율표에 바로 반영되게. 직접 입력한 칸은 그대로다.
+  // ⚠️ API 값을 아직 못 읽은 것은 건드리지 않는다 — 합계가 줄어드는 것을 막는다
+  useEffect(() => {
+    const meta = charMetas[activePreset];
+    const saved = presetsRef.current[activePreset];
+    if (!saved || !activeExpBonusAuto || meta?.unionRaiderExpBonus == null || meta.huntExpBonus == null) return;
+    const total = sumExpDoping(mergeDoping(saved.expDoping, activeExpBonusAuto));
+    if (saved.expBonus !== total) handleApply({ ...saved, expBonus: total });
+  }, [activeExpBonusAuto, activePreset]);
 
   // 캐릭터 데이터 갱신(앱 레벨) — 진입/F5/탭전환/슬롯전환 시 호출. 1분 쿨다운(성공·실패 공통).
   // 매 렌더마다 최신 클로저로 재할당해 stale 클로저 방지.
@@ -649,9 +686,6 @@ export default function Home() {
         // 실제 착용 개수는 입력값(수동 우선)과 별개로 보관 — 입력정보에서 "실착" 표시에 쓰인다
         if (cashOk) {
           metaUpdate.masterLabelCount = cashData.masterLabelCount;
-          // 혈반·부스트링도 같은 응답(캐시 장비)에 있어 여기서 같이 받는다
-          metaUpdate.bloodRingExpBonus = cashData.bloodRingExpBonus ?? 0;
-          metaUpdate.boostRingExpBonus = cashData.boostRingExpBonus ?? 0;
         }
         if (imageOk) {
           metaUpdate.imageUpdatedAt = Date.now();
@@ -674,6 +708,7 @@ export default function Home() {
           metaUpdate.linkExpBonus = skillData.linkExpBonus ?? 0;
           metaUpdate.holySymbolBonus = skillData.holySymbolBonus ?? 0;
           metaUpdate.solJanusBonus = skillData.solJanusBonus ?? 0;
+          metaUpdate.masterLabelExpBonus = skillData.masterLabelExpBonus ?? 0;
         }
         if (expBonusOk) {
           metaUpdate.unionRaiderExpBonus = expBonusData.raiderExpBonus;
@@ -682,8 +717,6 @@ export default function Home() {
           metaUpdate.hyperStatExpBonus = expBonusData.hyperStatExpBonus ?? 0;
           metaUpdate.grandAuthenticExpBonus = expBonusData.grandAuthenticExpBonus ?? 0;
           metaUpdate.authenticExpBonus = expBonusData.authenticExpBonus ?? 0;
-          metaUpdate.titleExpBonus = expBonusData.titleExpBonus ?? 0;
-          metaUpdate.pendantExpBonus = expBonusData.pendantExpBonus ?? 0;
         }
         handleMetaUpdate(presetIdx, metaUpdate as Partial<CharMeta>);
       }

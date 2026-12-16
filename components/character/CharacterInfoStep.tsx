@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
 import { epicZoneShortLabel } from '@/data/epicDungeonZones';
 import ExpBonusModal from '@/components/character/ExpBonusModal';
-import { DOPING_DEFAULTS, sumExpDoping, mergeDoping, pickStoredDoping, type ExpBonusAuto } from '@/data/expDoping';
+import { DOPING_DEFAULTS, GEAR_KEYS, sumExpDoping, mergeDoping, pickStoredDoping, type ExpBonusAuto } from '@/data/expDoping';
 import { LIMIT_TRAINING_STAGES, LIMIT_TRAINING_MAX_STAGE } from '@/lib/calculator';
 import type { InputValues } from '@/types';
 import { DEFAULT_INPUTS, RESET_KEEP_KEYS } from '@/data/defaults';
@@ -17,8 +17,9 @@ import TooltipWrapper from '@/components/ui/TooltipWrapper';
 
 interface Props {
   charName: string;
-  /** API가 읽어 온 추가 경험치 값들 (도핑 key → %) — expBonusAuto()가 만든다 */
-  expBonusAuto?: ExpBonusAuto;
+  /** API가 읽어 온 패시브/스킬 값들 (도핑 key → %) — expBonusAuto()가 만든다.
+   *  null이면 API 정보가 없는 캐릭터(직접 추가)라 패시브/스킬도 직접 입력한다. */
+  expBonusAuto?: ExpBonusAuto | null;
   initialInputs: InputValues;
   onSubmit: (inputs: InputValues) => void;
   onBack?: () => void;             // 있을 때만 "뒤로" 표시
@@ -176,16 +177,17 @@ function TooltipIcon({ text }: { text: React.ReactNode }) {
   );
 }
 
-export default function CharacterInfoStep({ charName, expBonusAuto = {}, initialInputs, onSubmit, onBack, submitLabel = '추가', disableIfUnchanged = false, loadSources = [], apiMasterLabelCount = null }: Props) {
+export default function CharacterInfoStep({ charName, expBonusAuto = null, initialInputs, onSubmit, onBack, submitLabel = '추가', disableIfUnchanged = false, loadSources = [], apiMasterLabelCount = null }: Props) {
   const [d, setD] = useState<InputValues>(initialInputs);
   const [showLoad, setShowLoad] = useState(false);
   const [showDoping, setShowDoping] = useState(false);
   const set = <K extends keyof InputValues>(key: K, value: InputValues[K]) =>
     setD(prev => ({ ...prev, [key]: value }));
 
-  // 실제로 쓰는 선택 = 저장값 + API가 읽은 값 + 기본 소모품.
-  // API 칸은 저장하지 않으므로(pickStoredDoping) 여기서 늘 최신값이 섞인다 — 모달에 따로
-  // 갱신 버튼을 둘 이유가 없다. 캐릭터 갱신(1분 쿨다운)이 auto를 새로 내려 주면 바로 반영된다.
+  const fromApi = expBonusAuto !== null;
+
+  // 실제로 쓰는 선택 = 저장값 + API가 읽은 패시브/스킬 + 기본 소모품.
+  // 패시브/스킬은 저장하지 않으므로 캐릭터 갱신(1분 쿨다운)이 auto를 새로 내려 주면 바로 반영된다.
   const doping = useMemo(() => mergeDoping(d.expDoping, expBonusAuto), [d.expDoping, expBonusAuto]);
 
   // 합계를 입력값에 반영한다 — 모달을 안 열어도 숫자가 맞게 나오도록.
@@ -230,9 +232,10 @@ export default function CharacterInfoStep({ charName, expBonusAuto = {}, initial
       next.monsterLevel = ground.mobs[0].level;
       next.mobCount = ground.mobs.reduce((s, m) => s + m.count, 0);
       next.boosterMonsterLevel = ground.boosterLevel ?? ground.mobs[ground.mobs.length - 1].level;
-      // 도핑은 저장 칸(소모품·PC방)만 기본값으로 되돌린다. API 칸은 저장돼 있지 않아
-      // mergeDoping이 다시 섞어 주므로, 여기서 비워도 심볼·칭호·유니온은 안 사라진다.
+      // 도핑(소모품·PC방)은 기본값으로 되돌린다. 칭호·정펜·반지는 캐릭터의 장비라 남긴다.
+      // API 캐릭터의 패시브/스킬은 저장돼 있지 않아 여기서 비워도 mergeDoping이 다시 섞어 준다.
       next.expDoping = { ...DOPING_DEFAULTS };
+      for (const k of GEAR_KEYS) if (prev.expDoping?.[k] !== undefined) next.expDoping[k] = prev.expDoping[k];
       next.expBonus = sumExpDoping(mergeDoping(next.expDoping, expBonusAuto));
       return next;
     });

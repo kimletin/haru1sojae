@@ -4,6 +4,7 @@ import { MEKABERRY_EXP } from '@/data/mekaberry';
 import { CRIMSON_MEKABERRY_EXP } from '@/data/crimsonMekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
+import { MASTER_LABEL_PLUS_PCT } from '@/data/expDoping';
 import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 // 한계 수련의 '수련 가능 지역'을 레벨에서 구하는 데 쓴다
 import { getDefaultHunting } from '@/data/huntingGrounds';
@@ -370,7 +371,7 @@ const MASTER_LABEL_DAYS = 190;
 
 /** 마스터라벨 착용 부위 수별 추가 경험치 배율 (index = 착용 개수).
  *  유효 기간이 남은 마스터라벨을 착용한 개수만큼 차등 적용되며, 0개면 효과가 없다. */
-const MASTER_LABEL_PLUS_RATES = [0, 0.25, 0.40, 0.55, 0.70, 1.00];
+const MASTER_LABEL_PLUS_RATES = MASTER_LABEL_PLUS_PCT.map(pct => pct / 100);
 export const MASTER_LABEL_MAX = 5;
 
 /** 착용 개수 → 배율 (범위를 벗어난 값은 0~5로 보정) */

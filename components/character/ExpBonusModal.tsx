@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
-import { EXP_DOPING, sumExpDoping, isBlocked, type DopingItem, type DopingBox, type ExpBonusAuto } from '@/data/expDoping';
+import { EXP_DOPING, AUTO_KEYS, sumExpDoping, mergeDoping, isBlocked, type DopingItem, type DopingBox, type ExpBonusAuto } from '@/data/expDoping';
 
 interface Props {
   /** 지금까지 고른 것 (key → check는 0/1, percent는 적은 숫자) */
   selection: Record<string, number>;
-  /** API가 읽어 온 값 (도핑 key → %). 처음 열 때와 갱신할 때 이 값으로 칸을 채운다. */
-  auto: ExpBonusAuto;
+  /** API가 읽어 온 값 (도핑 key → %). null이면 API 정보가 없는 캐릭터라 전 칸을 직접 입력한다. */
+  auto: ExpBonusAuto | null;
   onApply: (selection: Record<string, number>, totalPct: number) => void;
   onClose: () => void;
 }
@@ -18,7 +18,7 @@ interface Props {
  *  입력칸에 포커스를 주면 커서가 깜빡여서 체크처럼 눌린 건지 헷갈린다.
  *  ⚠️ 이 칸은 button이 아니라 div라(숫자 칸이 input을 품어야 해서) 누른 자리에 글자 캐럿이
  *     놓인다 — select-none으로 막고, 아이콘은 pointer-events-none으로 클릭 대상에서 뺀다. */
-function Tile({ item, value, blocked, onChange }: { item: DopingItem; value: number; blocked: boolean; onChange: (v: number) => void }) {
+function Tile({ item, value, blocked, locked, onChange }: { item: DopingItem; value: number; blocked: boolean; locked: boolean; onChange: (v: number) => void }) {
   const on = !blocked && value > 0;
   const label = item.short ?? item.name;
   const check = item.input === 'check';
@@ -29,7 +29,7 @@ function Tile({ item, value, blocked, onChange }: { item: DopingItem; value: num
   };
   return (
     <div
-      title={blocked ? `${item.name} — 챌린저스 월드에서는 쓸 수 없습니다` : item.name}
+      title={blocked ? `${item.name} — 챌린저스 월드에서는 쓸 수 없습니다` : locked ? `${item.name} — 캐릭터 정보에서 가져옵니다` : item.name}
       onClick={hit}
       className={
         'w-[68px] shrink-0 flex flex-col items-center gap-0.5 p-1 rounded border-2 transition-colors select-none ' +
@@ -38,7 +38,7 @@ function Tile({ item, value, blocked, onChange }: { item: DopingItem; value: num
           : (check ? 'cursor-pointer ' : '') +
             (on
               ? 'bg-orange-50 dark:bg-orange-900/30 border-orange-500'
-              : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600 hover:border-orange-400'))
+              : 'bg-white dark:bg-zinc-800 border-gray-300 dark:border-zinc-600' + (locked ? '' : ' hover:border-orange-400')))
       }
     >
       <div className="relative w-8 h-8 flex items-center justify-center">
@@ -51,7 +51,11 @@ function Tile({ item, value, blocked, onChange }: { item: DopingItem; value: num
         )}
       </div>
       <span className="text-[9px] leading-tight text-center text-gray-600 dark:text-zinc-400 line-clamp-2">{label}</span>
-      {item.input === 'check' ? (
+      {locked ? (
+        <span className="h-5 flex items-center text-[11px] font-medium text-gray-700 dark:text-zinc-200">
+          {on ? `${value}%` : '-'}
+        </span>
+      ) : item.input === 'check' ? (
         <input
           type="checkbox"
           checked={on}
@@ -93,14 +97,10 @@ function Tile({ item, value, blocked, onChange }: { item: DopingItem; value: num
 }
 
 export default function ExpBonusModal({ selection, auto, onApply, onClose }: Props) {
-  // selection은 이미 mergeDoping()으로 합쳐져 들어온다. auto 프리필은 보루로만 남겨 둔다 —
-  // API 칸은 저장하지 않아 늘 최신값이 selection에 들어 있다(그래서 '갱신' 개념이 없다).
-  const [sel, setSel] = useState<Record<string, number>>(() => {
-    const next = { ...selection };
-    for (const [key, pct] of Object.entries(auto)) if (next[key] === undefined) next[key] = pct;
-    return next;
-  });
-  const total = sumExpDoping(sel);
+  const [sel, setSel] = useState<Record<string, number>>(selection);
+  // 창을 연 채 캐릭터 정보가 갱신돼도 잠긴 칸은 최신값을 보여준다
+  const view = mergeDoping(sel, auto);
+  const total = sumExpDoping(view);
 
   // 스크롤 잠금은 부모(정보 수정)가 이미 걸어 뒀다. lib/scrollLock은 중첩을 세지 않아
   // 여기서 또 잠그면 이 모달만 닫아도 배경 스크롤이 풀려 버린다 — 건드리지 않는다.
@@ -143,6 +143,9 @@ export default function ExpBonusModal({ selection, auto, onApply, onClose }: Pro
             <span className="inline-block text-[11px] font-bold text-orange-500 dark:text-orange-400 border border-orange-300 dark:border-orange-700 rounded px-1.5 py-0.5 mb-1.5">
               {group.label}
             </span>
+            {auto && group.rows.some(row => row.some(box => box.items.some(it => AUTO_KEYS.has(it.key)))) && (
+              <span className="ml-1.5 text-[10px] text-gray-400 dark:text-zinc-500">자동 · 수정 불가</span>
+            )}
             {group.rows.map((row, ri) => (
               <div key={ri} className="flex flex-wrap items-start gap-1.5 mb-1.5">
                 {row.map((box, bi) => (
@@ -160,8 +163,9 @@ export default function ExpBonusModal({ selection, auto, onApply, onClose }: Pro
                       <Tile
                         key={it.key}
                         item={it}
-                        value={sel[it.key] ?? 0}
-                        blocked={isBlocked(box, it.key, sel)}
+                        value={view[it.key] ?? 0}
+                        blocked={isBlocked(box, it.key, view)}
+                        locked={!!auto && AUTO_KEYS.has(it.key)}
                         onChange={v => setItem(box, it.key, v)}
                       />
                     ))}
@@ -178,7 +182,7 @@ export default function ExpBonusModal({ selection, auto, onApply, onClose }: Pro
             className="h-7 px-3 rounded border border-gray-300 dark:border-zinc-600 text-[11px] text-gray-600 dark:text-zinc-300 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
           >취소</button>
           <button
-            onClick={() => { onApply(sel, total); onClose(); }}
+            onClick={() => { onApply(view, total); onClose(); }}
             className="h-7 px-3 rounded bg-orange-500 text-white text-[11px] font-semibold cursor-pointer hover:bg-orange-600"
           >적용</button>
         </div>
