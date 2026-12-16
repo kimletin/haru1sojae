@@ -29,7 +29,6 @@ function Tile({ item, value, blocked, locked, onChange }: { item: DopingItem; va
   };
   return (
     <div
-      title={blocked ? `${item.name} — 챌린저스 월드에서는 쓸 수 없습니다` : locked ? `${item.name} — 캐릭터 정보에서 가져옵니다` : item.name}
       onClick={hit}
       className={
         'w-[68px] shrink-0 flex flex-col items-center gap-0.5 p-1 rounded border-2 transition-colors select-none ' +
@@ -143,9 +142,6 @@ export default function ExpBonusModal({ selection, auto, onApply, onClose }: Pro
             <span className="inline-block text-[11px] font-bold text-orange-500 dark:text-orange-400 border border-orange-300 dark:border-orange-700 rounded px-1.5 py-0.5 mb-1.5">
               {group.label}
             </span>
-            {auto && group.rows.some(row => row.some(box => box.items.some(it => AUTO_KEYS.has(it.key)))) && (
-              <span className="ml-1.5 text-[10px] text-gray-400 dark:text-zinc-500">자동 · 수정 불가</span>
-            )}
             {group.rows.map((row, ri) => (
               <div key={ri} className="flex flex-wrap items-start gap-1.5 mb-1.5">
                 {row.map((box, bi) => (
