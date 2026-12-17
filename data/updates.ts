@@ -6,6 +6,13 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    date: '2026.12.17.',
+    title: '데이터 수정',
+    items: [
+      '블루베리 농장 Lv.260~269 경험치를 Lv.270 이상과 같은 동렙몹 712,800마리 기준으로 수정',
+    ],
+  },
+  {
     date: '2026.12.16.',
     title: 'KMST ver.1.2.209 업데이트',
     items: [
