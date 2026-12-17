@@ -10,7 +10,7 @@ import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 import { getDefaultHunting } from '@/data/huntingGrounds';
 import { HAIMOUNTAIN, ANGLER_COMPANY, NIGHTMARE_SANCTUARY, AURUM_REGIS, DUNGEON_METACOIN } from '@/data/epicDungeon';
 // 부스터 배수의 단일 출처 — 같은 값을 시뮬레이터 탭의 '부스터 환산'도 쓴다
-import { BOOSTER_SPAWN_COUNT, VIP_BOOSTER_MOB_RATE } from '@/data/boosterItems';
+import { BOOSTER_SPAWN_COUNT, VIP_BOOSTER_MOB_RATE, GOLDRICH_BANK, boosterExpectedExp } from '@/data/boosterItems';
 
 import type { InputValues, EfficiencyItem, EpicDungeonZone, SundayType, MobGroup } from '@/types';
 
@@ -362,6 +362,12 @@ export function getChallengersPassPrice(waterBottleRate: number): number {
   return cashToMeso(CHALLENGERS_PASS.cash, waterBottleRate);
 }
 
+/** 골드리치의 저금통 1개의 기댓값 — 이벤트 한정(~2027-01-20), 종료 후 삭제.
+ *  부스터처럼 사냥터 몹 기준이지만 '순경험치 N배'라 추가 경험치·룬·버닝은 곱하지 않는다. */
+export function getGoldrichBankExp(inputs: InputValues): number {
+  return boosterExpectedExp(GOLDRICH_BANK, getGroundMobExp(inputs));
+}
+
 /** 마스터라벨 성장 플러스 — 넥슨캐시 40,000원. 90일간 추가 경험치.
  *  계산은 30일 도핑과 동일한 공식에 기간만 90일을 적용한다. */
 const MASTER_LABEL_PLUS_CASH = 40_000;
@@ -504,6 +510,7 @@ export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0):
     // 한시 판매분도 같은 'BM'으로 둔다 — 효율표만 표를 나눠 놓았고 순위는 한 줄로 비교한다
     // (VIP 사우나도 이벤트 BM 표에 있으면서 여기서는 'BM'이다)
     item('챌린저스 EXP 패스', 'BM', getChallengersPassExp(inputs), getChallengersPassPrice(inputs.waterBottleRate)),
+    item(GOLDRICH_BANK.name, 'BM', getGoldrichBankExp(inputs), inputs.priceGoldrichBank),
   ];
 
   return items.sort((a, b) => b.ratio - a.ratio);

@@ -31,6 +31,7 @@ import MekaberrySimulator from '@/components/expContents/MekaberrySimulator';
 import BlueberrySimulator from '@/components/expContents/BlueberrySimulator';
 import MonsterParkSimulator from '@/components/expContents/MonsterParkSimulator';
 import BoosterSimulator from '@/components/expContents/BoosterSimulator';
+import RareMobButtons from '@/components/expContents/RareMobButtons';
 import ComboSimulator from '@/components/expContents/ComboSimulator';
 // LEVELS는 만렙 직전까지 전부 온다. 컨텐츠 수치가 아직 없는 레벨은 value를 null로 넘겨
 // 표가 '-'로 그리게 한다 — 0으로 넘기면 "경험치 0인 컨텐츠"라는 없는 정보가 된다.
@@ -165,6 +166,8 @@ export default function ExpContentsTab({
     setBoosterBonusInput(boosterBonus > 0 ? String(boosterBonus) : '');
   }, [boosterBonus, boosterTab]);
   const boosterMult = boosterMultFromPct(parseFloat(boosterBonusInput) || 0);
+  // 상위 몹(플라잉 골드 머니) 경험치로 볼지 — 경험치표만 바뀐다(시뮬레이터는 자기 버튼이 따로 있다)
+  const [boosterRare, setBoosterRare] = useState(false);
 
   // 몬스터파크 보약 체크박스
   const [parkBonusInput, setParkBonusInput] = useState(monsterParkBonus > 0 ? String(monsterParkBonus) : '');
@@ -205,12 +208,18 @@ export default function ExpContentsTab({
   const splitProps: ExpTableProps | null =
     // 배수형은 행이 몬스터 레벨이라 '나' 표시가 사냥터 몹 레벨이고, %의 분모는 캐릭터 레벨이다
     // (경험치를 받는 쪽은 캐릭터 — 트레져 헌터 표와 같은 이유)
-    booster ? { title: booster.name, valueLabel: '1개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '몬스터 레벨', showPct: canShowPct(hasCharacter, charLevel), pctLevel: charLevel, rows: boosterLevels.map(lv => ({ level: lv, value: boosterExpPerUse(booster, MONSTER_EXP[lv]) * (booster.takesExpBonus ? boosterMult : 1), isMe: lv === monsterLevel, ...commonRowProps })),
+    booster ? { title: booster.name, valueLabel: '1개 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '몬스터 레벨', showPct: canShowPct(hasCharacter, charLevel), pctLevel: charLevel, rows: boosterLevels.map(lv => ({ level: lv, value: boosterExpPerUse(booster, MONSTER_EXP[lv], boosterRare) * (booster.takesExpBonus ? boosterMult : 1), isMe: lv === monsterLevel, ...commonRowProps })),
         // '순경험치 N배'인 이벤트 아이템은 추가 경험치를 안 받아 칸을 숨긴다(takesExpBonus)
         footer: booster.takesExpBonus ? (
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-gray-500 dark:text-zinc-400">추가 경험치</span>
             <SimNumInput value={boosterBonusInput} onChange={setBoosterBonusInput} unit="%" pad="4" width="w-16" height="h-[22px]" max={99999} />
+          </div>
+        ) : booster.rare ? (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-500 dark:text-zinc-400">소환 몬스터</span>
+            <RareMobButtons chance={booster.rare.chance} rare={boosterRare} onChange={setBoosterRare}
+              buttonClass={on => `text-xs px-2 py-0.5 rounded border cursor-pointer transition-colors ${on ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-300 dark:border-zinc-600 text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700'}`} />
           </div>
         ) : undefined }
     : isDiveLike ? { title: dive.name, valueLabel: '1시간 당 경험치', headerColor: 'bg-orange-200 dark:bg-orange-900/50 border-orange-200 dark:border-orange-800', titleColor: 'text-gray-800 dark:text-zinc-100', levelLabel: '레벨', rows: LEVELS.map(lv => ({ level: lv, value: dive.data[lv] ?? null, isMe: hasCharacter && lv === charLevel, ...commonRowProps })) }

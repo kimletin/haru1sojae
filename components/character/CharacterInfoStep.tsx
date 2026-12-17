@@ -36,6 +36,7 @@ const PRICE_KEYS = [
   'price50', 'price70', 'price3x', 'price4x',
   'priceSmallBooster', 'priceLargeBooster',
   'priceHunterTitle', 'priceBloodRingMeso', 'priceBoostringMeso', 'priceJungpenMeso', 'jungpenDays',
+  'priceGoldrichBank',
 ] as const;
 
 function toTimeStr(sessions: number): string {
@@ -306,6 +307,10 @@ export default function CharacterInfoStep({ charName, expBonusAuto = null, initi
                 ))}
               </div>
             </div>
+          </div>
+          <div className="border-t border-gray-100 dark:border-zinc-700 mt-1.5 pt-1.5">
+            <p className="text-[11px] text-orange-500 dark:text-orange-400 font-semibold mb-0.5">이벤트 BM</p>
+            <NumField label="골드리치의 저금통" value={d.priceGoldrichBank} onChange={v => set('priceGoldrichBank', v)} icon="골드리치의 저금통" />
           </div>
         </div>
 

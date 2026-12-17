@@ -9,7 +9,8 @@ import ComboBarChart from '@/components/expContents/ComboBarChart';
 import { assetSlug } from '@/lib/assetSlug';
 import { LEVEL_EXP, MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
 import { BEYOND_MAX_LEVEL } from '@/data/levelRange';
-import { EPIC_KEY, HUNT_KEY, MP_KEY, comboMinLevel, comboNodeLabel, comboTiers, isKnownComboKey, resolveCombo, type ComboContent } from '@/data/comboContents';
+import { rareLabel } from '@/data/boosterItems';
+import { EPIC_KEY, HUNT_KEY, MP_KEY, boosterRareChance, comboMinLevel, comboNodeLabel, comboTiers, isKnownComboKey, resolveCombo, type ComboContent } from '@/data/comboContents';
 import { calcComboInOrder, type ComboRequest } from '@/components/expContents/simMath';
 import type { ComboBlock } from '@/types';
 
@@ -31,7 +32,7 @@ interface Props {
 }
 
 /** 노드를 넣거나 고칠 때 창이 돌려주는 선택값(에픽 던전·몬스터파크만) */
-type BlockParams = Pick<ComboBlock, 'zone' | 'stage' | 'bonus' | 'sunday' | 'hunt' | 'mobLevel' | 'potion'>;
+type BlockParams = Pick<ComboBlock, 'zone' | 'stage' | 'bonus' | 'sunday' | 'hunt' | 'mobLevel' | 'rare' | 'potion'>;
 
 /** 하나도 못 쓰는 자리의 노드 색 — 라이트·다크 양쪽에서 읽히는 중간 명도 */
 const UNUSABLE_COLOR = '#9ca3af';
@@ -359,6 +360,10 @@ export default function ComboSimulator({ charLevel, hasCharacter, todayExpRate, 
                               {/* 몬스터파크는 요일(평일·토 / 일요일 / 썬데이)을 횟수 왼쪽에 — 같은 지역도 요일에 따라 경험치가 다르다 */}
                               {c.key === MP_KEY && units > 0 && (
                                 <span className="mr-1 text-[10px] font-medium text-gray-500 dark:text-zinc-400">{b.sunday ?? '평일·토'}</span>
+                              )}
+                              {/* 골드리치의 저금통은 일반·골드(플라잉 골드 머니)를 같은 자리에 — 1개당 경험치가 다르다 */}
+                              {boosterRareChance(c.key) != null && units > 0 && (
+                                <span className="mr-1 text-[10px] font-medium text-gray-500 dark:text-zinc-400">{rareLabel(b.rare === true)}</span>
                               )}
                               {units > 0 ? unitsLabel(c, units) : '수량 입력'}
                             </span>

@@ -31,7 +31,12 @@ export interface BoosterItem {
   /** 추가 경험치·룬·버닝을 받는지. VIP/HEXA만 받고, 이벤트 둘은 '순경험치 N배'라 안 받는다.
    *  안 받는 아이템은 표·시뮬레이터에서 배율을 곱하지 않고 입력칸도 숨긴다. */
   takesExpBonus: boolean;
+  /** 낮은 확률로 190마리가 통째로 바뀌는 상위 몹 — 골드리치의 저금통만 있다 */
+  rare?: { name: string; mobRate: number; chance: number };
 }
+
+/** 상위 몹 여부의 화면 표기 — 버튼과 종합 계산기 노드가 같은 말을 쓴다 */
+export const rareLabel = (rare: boolean): string => (rare ? '골드' : '일반');
 
 /** 상시 부스터 — 황금 태엽 · VIP · HEXA가 전부 같은 값이라 한 항목으로 둔다.
  *  '사막에 눈이 내리면'의 얼어붙은 폭실리언 결정·집결의 종도 여기 포함된다
@@ -44,9 +49,16 @@ export const VIP_BOOSTER: BoosterItem = {
   takesExpBonus: true,
 };
 
-/** 아이템 1개(또는 1마리)가 주는 경험치 — 사냥터 몹 1마리 경험치를 넘기면 된다 */
-export function boosterExpPerUse(item: BoosterItem, groundMobExp: number): number {
-  return groundMobExp * item.mobRate * BOOSTER_SPAWN_COUNT;
+/** 아이템 1개(또는 1마리)가 주는 경험치 — 사냥터 몹 1마리 경험치를 넘기면 된다.
+ *  rare를 켜면 상위 몹(플라잉 골드 머니)으로 바뀌었을 때의 값이다(상위 몹이 없는 아이템은 그대로). */
+export function boosterExpPerUse(item: BoosterItem, groundMobExp: number, rare = false): number {
+  return groundMobExp * (rare && item.rare ? item.rare.mobRate : item.mobRate) * BOOSTER_SPAWN_COUNT;
+}
+
+/** 아이템 1개의 기댓값 — 상위 몹으로 바뀔 확률까지 섞은 평균. 효율표·가성비 순위가 쓴다. */
+export function boosterExpectedExp(item: BoosterItem, groundMobExp: number): number {
+  const chance = item.rare?.chance ?? 0;
+  return (1 - chance) * boosterExpPerUse(item, groundMobExp) + chance * boosterExpPerUse(item, groundMobExp, true);
 }
 
 /** '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 삭제.
@@ -65,9 +77,10 @@ export const FRIGID_PUXILLIAN_CRYSTAL: BoosterItem = {
 /** '골드리치의 비밀금고' 이벤트 한정(2026-12-17 ~ 2027-01-20) — 종료 후 삭제.
  *  저금통을 쓰면 플라잉 머니가 부스터처럼 젠되고, 그 한 마리가 사냥터 몹 170마리분이다.
  *
- *  ⚠️ 플라잉 머니는 1% 확률로 '플라잉 골드 머니'로 나오는데 그 mobRate를 아직 모른다.
- *     지금 값은 전부 일반 플라잉 머니로 본 것이라 실제보다 살짝 낮다
- *     — 수치가 나오면 기댓값(0.99 × 170 + 0.01 × 골드)으로 바꾸면 된다. */
+ *  1% 확률로 플라잉 머니 190마리가 통째로 '플라잉 골드 머니'로 바뀐다.
+ *  ⚠️ 골드 머니의 800은 어림 제보 두 건에서 거꾸로 구한 값이다(정밀 실측 아님):
+ *     Lv.262에서 약 15% → 1마리당 786마리분, Lv.270에서 약 7% → 815마리분.
+ *  기댓값은 1개당 33,497마리분 = 190 × (0.99 × 170 + 0.01 × 800). */
 export const GOLDRICH_BANK: BoosterItem = {
   name: '골드리치의 저금통',
   label: '골드리치의 저금통',
@@ -75,4 +88,5 @@ export const GOLDRICH_BANK: BoosterItem = {
   mobRate: 170,
   eventPeriod: '12/17-1/20',
   takesExpBonus: false,
+  rare: { name: '플라잉 골드 머니', mobRate: 800, chance: 0.01 },
 };

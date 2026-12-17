@@ -1,7 +1,7 @@
 'use client';
 
 import { InputValues } from '@/types';
-import { getBase30MinExp, getBase30DayExp, mepoToMeso, getEpicDungeonStage01Exp, getEpicDungeonStage01Price, getEpicDungeonStage12Exp, getEpicDungeonStage12Price, getVipSaunaExp, getVipSaunaPrice, getChallengersPassExp, getChallengersPassPrice, getMonsterParkExp, getVipEfficiency, getMasterLabelPlusExp, getMasterLabelPlusPrice, getLimitTrainingExp, getLimitTrainingPrice, canLimitTrain, getDoping30Tiers, getJungpenPrice, getJungpenMesoName, JUNGPEN_MEPO_NAME } from '@/lib/calculator';
+import { getBase30MinExp, getBase30DayExp, mepoToMeso, getEpicDungeonStage01Exp, getEpicDungeonStage01Price, getEpicDungeonStage12Exp, getEpicDungeonStage12Price, getVipSaunaExp, getVipSaunaPrice, getChallengersPassExp, getChallengersPassPrice, getGoldrichBankExp, getMonsterParkExp, getVipEfficiency, getMasterLabelPlusExp, getMasterLabelPlusPrice, getLimitTrainingExp, getLimitTrainingPrice, canLimitTrain, getDoping30Tiers, getJungpenPrice, getJungpenMesoName, JUNGPEN_MEPO_NAME } from '@/lib/calculator';
 import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 
@@ -49,7 +49,9 @@ const BM_TIP = (
 const EVENT_BM_TIP = (
   <>
     <div className={TIP_TITLE}>챌린저스 EXP 패스</div>
-    <div className="text-gray-200"><span className="text-orange-300">현재 레벨</span> 기준이기 때문에 패스 이용 중 레벨업 시 효율이 달라질 수 있어요.</div>
+    <div className="text-gray-200 mb-1.5"><span className="text-orange-300">현재 레벨</span> 기준이기 때문에 패스 이용 중 레벨업 시 효율이 달라질 수 있어요.</div>
+    <div className={TIP_TITLE}>골드리치의 저금통</div>
+    <div className="text-gray-200">플라잉 골드 머니가 나올 확률 1%를 반영한 <span className="text-orange-300">기댓값</span>으로 계산해요.</div>
   </>
 );
 function EffTable({ title, rows, color = 'green', headerExtra, parkBonuses }: {
@@ -200,6 +202,7 @@ export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuse
     // 값이 정해지고, 특히 블루베리는 Lv.270에서 몹 경험치가 오르는 만큼 1장당 경험치가 1.12배로 뛴다.
     // 쓰는 중 레벨이 오르면 실제 획득량은 여기 적힌 값보다 커진다(최소값인 셈).
     { name: '챌린저스 EXP 패스',      ...effRow(getChallengersPassExp(inputs), getChallengersPassPrice(inputs.waterBottleRate)) },
+    { name: '골드리치의 저금통',      ...effRow(getGoldrichBankExp(inputs), inputs.priceGoldrichBank) },
   ];
 
   return (

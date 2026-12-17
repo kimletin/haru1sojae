@@ -12,11 +12,12 @@ import { lockScroll, unlockScroll } from '@/lib/scrollLock';
 import { LEVEL_EXP, MIN_LEVEL } from '@/data/levelExp';
 import { MAX_LEVEL } from '@/data/levelRange';
 import SimNumInput from '@/components/expContents/SimNumInput';
+import RareMobButtons from '@/components/expContents/RareMobButtons';
 import { MONSTER_EXP } from '@/data/monsterExp';
 import { fmtNum } from '@/components/ui/Num';
 import {
   COMBO_PICKER, EPIC_KEY, GROWTH_CHOICES, GROWTH_KEY, HUNT_KEY, MP_KEY, EPIC_STAGES, SUNDAY_TYPES,
-  comboLabel, comboMinLevel, isBoosterKey, isEpicZone, isMpZone, isParamKey, parseHunt, resolveCombo,
+  comboLabel, comboMinLevel, isBoosterKey, boosterRareChance, isEpicZone, isMpZone, isParamKey, parseHunt, resolveCombo,
 } from '@/data/comboContents';
 import { EPIC_DUNGEON_ZONES, epicZoneShortLabel, getEpicDungeonZone } from '@/data/epicDungeonZones';
 import { MONSTER_PARK_ZONES, getMonsterParkZone } from '@/data/monsterPark';
@@ -40,7 +41,7 @@ interface Props {
   /** 캐릭터 API로 받은 보약 % */
   epicBonus: number;
   mpBonus: number;
-  onApply: (key: string, amount: string, params: Pick<ComboBlock, 'zone' | 'stage' | 'bonus' | 'sunday' | 'hunt' | 'mobLevel' | 'potion'>) => void;
+  onApply: (key: string, amount: string, params: Pick<ComboBlock, 'zone' | 'stage' | 'bonus' | 'sunday' | 'hunt' | 'mobLevel' | 'rare' | 'potion'>) => void;
   onClose: () => void;
 }
 
@@ -81,11 +82,13 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
   // 몬스터 레벨 칸(혹한의 폭실리언 결정·골드리치의 저금통) — 캐릭터 정보로 채우지 않고 비워 둔다. 고치는 중이면 그 노드의 값
   const [mobText, setMobText] = useState(() => (ib && isBoosterKey(ib.key) ? ib.mobLevel ?? '' : ''));
   const mobToSave = () => mobText.trim();
+  // 골드리치의 저금통 — 플라잉 골드 머니로 바뀐 저금통으로 셀지
+  const [rare, setRare] = useState(ib?.rare === true);
   const pick = (k: string) => {
     if (k !== key && isParamKey(k)) setBonusText(bonusInit(k));
     // 다른 컨텐츠를 고르면 적던 수량은 기억하지 않고 비운다(컨텐츠마다 단위가 달라 끌고 가면 헷갈린다).
     // 몬스터파크만 버튼으로 고르므로 하루 최대인 7을 미리 골라 둔다
-    if (k !== key) setValue(k === MP_KEY ? '7' : '');
+    if (k !== key) { setValue(k === MP_KEY ? '7' : ''); setRare(false); }
     setKey(k);
   };
   /** 저장할 보약 — API 값과 같으면 ''(자동: 나중에 API 값이 바뀌면 따라간다), 다르면 적은 값 그대로 */
@@ -97,10 +100,12 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
     return !isNaN(v) && v === api ? '' : t;
   };
 
+  // 상위 몹으로 바뀔 확률 — 골드리치의 저금통만 있다(없으면 '소환 몬스터' 줄을 안 그린다)
+  const rareChance = key ? boosterRareChance(key) : null;
   // 에픽·몬파는 고른 값으로 표를 즉석에서 만든다(이름·최소 레벨·빠른 수량 버튼이 거기서 나온다)
   const content = key
     ? resolveCombo(
-        { key, zone: key === EPIC_KEY ? epicZone : mpZone, stage, sunday, potion: key === GROWTH_KEY ? potion : undefined, bonus: isParamKey(key) ? bonusToSave(key) : undefined, hunt: key === HUNT_KEY ? huntInput : undefined, mobLevel: isBoosterKey(key) ? mobToSave() : undefined },
+        { key, zone: key === EPIC_KEY ? epicZone : mpZone, stage, sunday, potion: key === GROWTH_KEY ? potion : undefined, bonus: isParamKey(key) ? bonusToSave(key) : undefined, hunt: key === HUNT_KEY ? huntInput : undefined, mobLevel: isBoosterKey(key) ? mobToSave() : undefined, rare },
         { epic: epicBonus, mp: mpBonus },
       )
     : null;
@@ -137,7 +142,7 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
       : key === MP_KEY ? { zone: mpZone, sunday, bonus: bonusToSave(key) }
       : key === HUNT_KEY ? { hunt: huntInput }
       : key === GROWTH_KEY ? { potion }
-      : isBoosterKey(key) ? { mobLevel: mobToSave() }
+      : isBoosterKey(key) ? { mobLevel: mobToSave(), ...(rare && rareChance != null ? { rare: true } : {}) }
       : {};
     onApply(key, key === EPIC_KEY || key === HUNT_KEY ? '1' : value, params);
   };
@@ -306,6 +311,12 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
 
             {key && isBoosterKey(key) && (
               <>
+                {rareChance != null && (
+                  <div className="flex items-center justify-between gap-3 mb-3">
+                    <span className="text-[12px] text-gray-500 dark:text-zinc-400 shrink-0">소환 몬스터</span>
+                    <RareMobButtons chance={rareChance} rare={rare} onChange={setRare} buttonClass={on => 'h-[24px] px-2 rounded border-2 text-[11px] font-medium transition-colors cursor-pointer ' + onOff(on)} />
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <span className="text-[12px] text-gray-500 dark:text-zinc-400 shrink-0">몬스터 레벨</span>
                   <SimNumInput value={mobText} onChange={setMobText} unit="레벨" pad="7" width="w-16" />
