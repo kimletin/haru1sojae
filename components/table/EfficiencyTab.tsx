@@ -197,7 +197,7 @@ export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuse
   const eventBmRows: TableRow[] = [
     { name: 'VIP 사우나',            ...effRow(vipExp, getVipSaunaPrice(inputs.mesoMarketRate)) },
     // 여러 번에 걸쳐 쓰는 상품이라 '지금 레벨' 스냅숏이 흔들린다 — 구성품이 전부 캐릭터 레벨로
-    // 값이 정해지고, 특히 블루베리는 Lv.270에서 1장당 경험치가 1.69배로 뛴다.
+    // 값이 정해지고, 특히 블루베리는 Lv.270에서 몹 경험치가 오르는 만큼 1장당 경험치가 1.12배로 뛴다.
     // 쓰는 중 레벨이 오르면 실제 획득량은 여기 적힌 값보다 커진다(최소값인 셈).
     { name: '챌린저스 EXP 패스',      ...effRow(getChallengersPassExp(inputs), getChallengersPassPrice(inputs.waterBottleRate)) },
   ];
