@@ -6,6 +6,14 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    date: '2026.12.18.',
+    title: '골드리치의 저금통 추가',
+    items: [
+      '이벤트 BM에 골드리치의 저금통 추가',
+      '골드리치의 저금통 경험치표, 시뮬레이터, 종합 계산기에 플라잉 골드 머니 추가',
+    ],
+  },
+  {
     date: '2026.12.17.',
     title: '데이터 수정',
     items: [

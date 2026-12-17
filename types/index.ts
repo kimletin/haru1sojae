@@ -24,6 +24,8 @@ export interface ComboBlock {
   hunt?: { fromLv: string; fromPct: string; toLv: string; toPct: string; beyond?: boolean };
   /** 혹한의 폭실리언 결정·골드리치의 저금통 노드만 — 잡는 몹의 레벨(사용자가 적은 값) */
   mobLevel?: string;
+  /** 골드리치의 저금통 노드만 — 플라잉 골드 머니로 바뀐 저금통인가 */
+  rare?: boolean;
   /** 성장의 비약 노드만 — 고른 비약(data/growthPotion.ts의 key) */
   potion?: string;
 }
@@ -60,6 +62,7 @@ export interface InputValues {
   priceBloodRingMeso: number;   // 혈맹의 반지 (메소)
   priceBoostringMeso: number;   // 부스트링 (메소)
   priceJungpenMeso: number;     // 정펜 (메소) — 입력한 기간(jungpenDays) 기준 가격
+  priceGoldrichBank: number;    // 골드리치의 저금통 1개 가격 (메소) — 이벤트 한정(~2027-01-20)
   jungpenDays: 30 | 90;         // 정펜 기간 선택. 90일이면 가격을 1/3로 환산해 30일 기준으로 맞춘다
   epicDungeonZone: EpicDungeonZone;
   monsterParkZone: string;      // 선택된 몬스터파크 지역

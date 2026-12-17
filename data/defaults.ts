@@ -34,6 +34,7 @@ export const DEFAULT_INPUTS: InputValues = {
   priceBloodRingMeso: 300_000_000,
   priceBoostringMeso: 300_000_000,
   priceJungpenMeso: 1_000_000_000,
+  priceGoldrichBank: 10_000_000,
   jungpenDays: 90,
   epicDungeonZone: '하이마운틴',
   monsterParkZone: '세르니움',

@@ -152,6 +152,8 @@ const BOOSTER_COMBOS: Record<string, { item: BoosterItem; short: string; color: 
   [GOLDRICH_KEY]: { item: GOLDRICH_BANK, short: '골드리치의 저금통', color: '#f0883e' },
 };
 export const isBoosterKey = (key: string) => key in BOOSTER_COMBOS;
+/** 그 부스터류가 상위 몹(플라잉 골드 머니)으로 바뀔 확률 — 상위 몹이 없으면 null */
+export const boosterRareChance = (key: string): number | null => BOOSTER_COMBOS[key]?.item.rare?.chance ?? null;
 
 // 이벤트(EVENT 표시가 붙는 것)는 맨 앞에 둔다
 const EVENT_PICK: ComboPickerItem[] = Object.entries(BOOSTER_COMBOS).map(([key, c]) => ({ key, short: c.short, icon: c.item.icon, eventPeriod: c.item.eventPeriod }));
@@ -189,7 +191,7 @@ const COMMON_PARAM = { inputUnit: '회', unitsPerInput: 1, expDivisor: 1, overfl
 
 /** 노드 하나를 계산기에 먹일 컨텐츠로 만든다. 고정 컨텐츠는 그대로, 에픽·몬파는 고른 값으로 표를 만든다.
  *  모르는 키는 null. 지역·단계가 비었거나 낯설면 첫 값으로 돌린다(깨진 저장본이 화면을 죽이지 않게). */
-export function resolveCombo(b: Pick<ComboBlock, 'key' | 'zone' | 'stage' | 'bonus' | 'sunday' | 'hunt' | 'mobLevel' | 'potion'>, api: ComboApiBonus): ComboContent | null {
+export function resolveCombo(b: Pick<ComboBlock, 'key' | 'zone' | 'stage' | 'bonus' | 'sunday' | 'hunt' | 'mobLevel' | 'rare' | 'potion'>, api: ComboApiBonus): ComboContent | null {
   const fixed = COMBO_BY_KEY.get(b.key);
   if (fixed) return fixed;
 
@@ -206,7 +208,7 @@ export function resolveCombo(b: Pick<ComboBlock, 'key' | 'zone' | 'stage' | 'bon
     // 몬스터 레벨은 사용자가 적은 값만 쓴다(캐릭터 정보로 채우지 않는다). 1개당 경험치는 어느 캐릭터 레벨에서나 같다.
     // 비었거나 표 밖이면 0 — '못 씀'으로 나온다(창에서는 넣을 수 없게 막는다)
     const lvl = parseInt(b.mobLevel ?? '');
-    const per = boosterExpPerUse(bc.item, MONSTER_EXP[lvl] ?? 0);
+    const per = boosterExpPerUse(bc.item, MONSTER_EXP[lvl] ?? 0, b.rare === true);
     const table: Record<number, number> = {};
     for (const lv of LEVELS) table[lv] = per;
     return {

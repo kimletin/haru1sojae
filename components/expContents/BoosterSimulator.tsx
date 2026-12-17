@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import CardHeader from '@/components/ui/CardHeader';
 import Num from '@/components/ui/Num';
 import SimNumInput from '@/components/expContents/SimNumInput';
+import RareMobButtons from '@/components/expContents/RareMobButtons';
 import { LEVEL_EXP, MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
 import { BEYOND_MAX_LEVEL } from '@/data/levelRange';
 import { MONSTER_EXP } from '@/data/monsterExp';
@@ -50,6 +51,8 @@ export default function BoosterSimulator({ item, charLevel, monsterLevel, hasCha
   const [simExpPct, setSimExpPct] = useState('');
   const [simMonLevel, setSimMonLevel] = useState(String(monsterLevel));
   const [simBeyond, setSimBeyond] = useState(false);
+  // 상위 몹(플라잉 골드 머니) 경험치로 셀지 — 경험치표의 버튼과는 따로 논다(몬스터파크 요일과 같은 방식)
+  const [simRare, setSimRare] = useState(false);
   const [simMode, setSimMode] = useState<'개수' | '목표'>('개수');
   const [simCount, setSimCount] = useState('');
   const [simTarget, setSimTarget] = useState('');
@@ -70,10 +73,11 @@ export default function BoosterSimulator({ item, charLevel, monsterLevel, hasCha
   }, [slotKey, charLevel, monsterLevel, hasCharacter]);
 
 
+
   const handleSimCalc = () => {
     const lv = parseInt(simLevel) || 0;
     const expPct = Math.min(100, Math.max(0, parseFloat(simExpPct) || 0));
-    const perItemExp = boosterExpPerUse(item, mobExpOf(parseInt(simMonLevel))) * boosterMult;
+    const perItemExp = boosterExpPerUse(item, mobExpOf(parseInt(simMonLevel)), simRare) * boosterMult;
     if (!LEVEL_EXP[lv] || perItemExp <= 0) return;
     if (simMode === '개수') {
       const count = parseInt(simCount);
@@ -140,6 +144,12 @@ export default function BoosterSimulator({ item, charLevel, monsterLevel, hasCha
               버닝 BEYOND MAX
             </button>
           </div>
+          {item.rare && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm text-gray-500 dark:text-zinc-400 shrink-0">소환 몬스터</span>
+              <RareMobButtons chance={item.rare.chance} rare={simRare} onChange={v => { setSimRare(v); setSimResult(null); }} buttonClass={modeBtn} />
+            </div>
+          )}
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-gray-500 dark:text-zinc-400 shrink-0">종류</span>
             <div className="flex gap-1">
