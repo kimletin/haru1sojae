@@ -36,7 +36,7 @@ const EPIC_ZONES = ['하이마운틴', '앵글러컴퍼니', '악몽선경', '�
 
 // 한시 판매 상품 — 이름 뒤에 New 태그를 붙이고 효율표 행을 강조한다
 // (2026-11-18 판매 종료로 모멘텀 패스 2종·돋보기 2종을 비웠다. 새 한시 상품이 나오면 여기 추가한다)
-const NEW_ITEMS = new Set<string>(['챌린저스 EXP 패스', '한계 수련']);
+const NEW_ITEMS = new Set<string>(['챌린저스 EXP 패스', '한계 수련', '골드리치의 저금통']);
 
 /** New 태그가 붙는 항목인지 (효율표 행 강조에 재사용) */
 export function isNewItem(name: string): boolean {
