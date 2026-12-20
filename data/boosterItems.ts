@@ -40,7 +40,7 @@ export const rareLabel = (rare: boolean): string => (rare ? '골드' : '일반')
 
 /** 상시 부스터 — 황금 태엽 · VIP · HEXA가 전부 같은 값이라 한 항목으로 둔다.
  *  '사막에 눈이 내리면'의 얼어붙은 폭실리언 결정·집결의 종도 여기 포함된다
- *  (경험치가 같아 따로 표를 만들 이유가 없다 — 개수에 함께 세면 된다). */
+ *  (경험치가 같아 따로 표를 만들 이유가 없다 — 개수에 함께 세면 된다. 얼어붙은 폭실리언 결정은 2026-12-21 실측으로 확인). */
 export const VIP_BOOSTER: BoosterItem = {
   name: 'VIP/HEXA 부스터',
   label: 'VIP/HEXA 부스터',

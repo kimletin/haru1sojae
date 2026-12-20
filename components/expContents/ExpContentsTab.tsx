@@ -6,7 +6,6 @@ import SimNumInput from '@/components/expContents/SimNumInput';
 
 import { useEffect, useState } from 'react';
 import { DIVE_MAP_EXP } from '@/data/vipSauna';
-import { DESERT_SNOW_EXP } from '@/data/desertSnow';
 import { MONSTER_PARK_EXP } from '@/data/monsterPark';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
 import { GROWTH_POTIONS } from '@/data/growthPotion';
@@ -84,15 +83,8 @@ interface SubChoice {
 }
 
 // 잠수맵 — 2026-12-17 패치로 사우나가 리조트와 같은 값이 되어 하나로 합쳤다(data/vipSauna.ts 참고).
-// '사막의 함박눈'은 1시간 경험치 하나로 끝나는 계산이 잠수맵과 똑같아서 같은 표·시뮬레이터를 쓴다 —
-// 그래서 이벤트 메뉴를 따로 두지 않고 여기 탭으로 넣는다.
-//
-// '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 지울 것:
-//   이 함박눈 줄 · data/desertSnow.ts · scripts/gen-mob-derived.mts의 함박눈 블록 ·
-//   data/assetSlugs.ts의 '사막의 함박눈' · 아이콘 DesertSnow.png
-//   (부스터 쪽 혹한의 폭실리언 결정은 BOOSTER_TABS 주석 참고)
+// 이벤트 잠수맵이 나오면 1시간 경험치 표 하나로 여기 탭을 더하면 된다(2026-12-21에 '사막의 함박눈'을 지웠다 — 커밋 이력 참고).
 const DIVE_FACILITIES: SubChoice[] = [
-  { name: '사막의 함박눈', label: '사막의 함박눈', icon: '사막의 함박눈', data: DESERT_SNOW_EXP, eventPeriod: '12/17-2/17' },
   { name: 'VIP 사우나/MVP 리조트', label: 'VIP 사우나/MVP 리조트', icon: 'MVP 리조트', data: DIVE_MAP_EXP },
 ];
 
@@ -109,6 +101,7 @@ const EVENT_MENU_KEYS: ReadonlySet<string> = new Set([
   ...(BOOSTER_TABS.some(b => b.eventPeriod) ? ['booster'] : []),
   ...(DIVE_FACILITIES.some(f => f.eventPeriod) ? ['divemap'] : []),
 ]);
+
 
 // EXP 교환권 메뉴의 상단 탭 — 지금은 상급 하나뿐. 다른 메뉴와 모양을 맞추려고 한 칸이라도 둔다
 // (퍼스널 EXP 교환권은 퍼스널 버닝 이벤트 종료(2026-11-18)와 함께 제거했다)
@@ -140,7 +133,7 @@ export default function ExpContentsTab({
   const booster: BoosterItem | null =
     selected === 'booster' ? (BOOSTER_TABS.find(b => b.name === boosterTab) ?? BOOSTER_TABS[0]) : null;
 
-  // 잠수맵 — 사우나/리조트와 사막의 함박눈이 같은 모양이라 표·시뮬레이터를 공유한다
+  // 잠수맵 — 탭이 늘면 같은 표·시뮬레이터를 공유한다
   const [diveTab, setDiveTab] = useState(DIVE_FACILITIES[0].name);
   const isDiveLike = selected === 'divemap';
   const dive = DIVE_FACILITIES.find(f => f.name === diveTab) ?? DIVE_FACILITIES[0];
