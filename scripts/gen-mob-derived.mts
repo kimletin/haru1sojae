@@ -1,11 +1,10 @@
 // 동렙몹 경험치에서 유도되는 표들을 한꺼번에 찍어낸다.
-//   data/vipSauna.ts · data/desertSnow.ts · data/superExpCoupon.ts
+//   data/vipSauna.ts · data/superExpCoupon.ts
 //   data/blueberry.ts · data/mekaberry.ts · data/crimsonMekaberry.ts
 // 실행: npx tsx scripts/gen-mob-derived.mts
 //
 // ── 규칙 ──
 //   잠수맵 사우나/리조트  1시간 = 동렙몹 × 201,400   (= 9.5 × 9,600마리 × 53/24)
-//   잠수맵 사막의 함박눈  1시간 = 동렙몹 × 3,900     (사우나/리조트의 1.93644%)
 //   상급 EXP 교환권       1장   = ceil(동렙몹 × 225 ÷ 1,000) × 1,000
 //   농장 입장권           1회   = 동렙몹 × 구간별 배수 (FARMS 참고, 전부 정수로 떨어진다)
 //
@@ -103,17 +102,6 @@ ${block(mob => mob * 201400, 22)}
 };
 `);
 
-write('desertSnow.ts', `// 사막의 함박눈(잠수맵) 캐릭터 레벨별 1시간 경험치
-// '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 이 파일과
-// 메뉴 항목을 함께 지운다(지울 목록은 data/contentMenu.ts 참고).
-//
-${MADE_BY}
-
-export const DESERT_SNOW_EXP: Record<number, number> = {
-${block(mob => mob * 3900, 20)}
-};
-`);
-
 write('superExpCoupon.ts', `// 상급 EXP 교환권 캐릭터 레벨별 1장당 경험치
 //
 ${MADE_BY}
@@ -157,11 +145,11 @@ ${lines.join('\n')}
 }
 
 const n = LAST - MIN_LEVEL + 1 - missing.length;
-console.log(`생성 완료 — vipSauna.ts · desertSnow.ts · superExpCoupon.ts (각 ${n}개 레벨, Lv.${MIN_LEVEL}~${LAST})`);
+console.log(`생성 완료 — vipSauna.ts · superExpCoupon.ts (각 ${n}개 레벨, Lv.${MIN_LEVEL}~${LAST})`);
 for (const f of FARMS) console.log(`             ${f.file} — Lv.${f.from}~${LAST} (상한 Lv.${f.cap})`);
 const per5 = (lv: number, m: number) => Math.ceil(mobExpFor(lv)! * m / 720).toLocaleString('ko-KR');
 for (const lv of [MIN_LEVEL, 291, 303, MOB_EXP_CAP_LEVEL, LAST]) {
   if (mobExpFor(lv) == null) continue;
   const coupon = (Math.ceil(mobExpFor(lv)! * 225 / 1000) * 1000).toLocaleString('ko-KR');
-  console.log(`  Lv.${lv}  5초당 사우나 ${per5(lv, 201400)} · 함박눈 ${per5(lv, 3900)} / 교환권 1장 ${coupon}`);
+  console.log(`  Lv.${lv}  5초당 사우나 ${per5(lv, 201400)} / 교환권 1장 ${coupon}`);
 }

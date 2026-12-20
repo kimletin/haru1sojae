@@ -10,7 +10,6 @@
 // 블루베리는 Lv.284 상한이라). 그래서 '언제 먹느냐'가 결과를 바꾼다 — 순서 탐색은 simMath 참고.
 
 import { DIVE_MAP_EXP } from '@/data/vipSauna';
-import { DESERT_SNOW_EXP } from '@/data/desertSnow';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
 import { GROWTH_POTIONS } from '@/data/growthPotion';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
@@ -79,11 +78,9 @@ const countLike = (key: string, name: string, short: string, icon: string, color
   unitsPerInput: 1, expDivisor: 1,
 });
 
-// '사막에 눈이 내리면' 이벤트 한정(2026-12-17 ~ 2027-02-17) — 종료 후 이 줄도 함께 지운다
-// (잠수맵 메뉴의 DIVE_FACILITIES 주석에 적어 둔 목록과 같이 치운다)
-// 컨텐츠 고르는 창은 이 순서대로 칸을 놓는다 — 이벤트는 맨 앞
+// 컨텐츠 고르는 창은 이 순서대로 칸을 놓는다 — 이벤트(eventPeriod가 있는 것)는 맨 앞
+// (2026-12-21에 '사막의 함박눈'을 지웠다. 저장된 노드의 'desertsnow'는 isKnownComboKey가 걸러 읽는다)
 export const COMBO_CONTENTS: readonly ComboContent[] = [
-  diveLike('desertsnow', '사막의 함박눈', '사막의 함박눈', '사막의 함박눈', '#5dcaa5', DESERT_SNOW_EXP, '12/17-2/17'),
   diveLike('divemap', '사우나/리조트', '사우나/리조트', 'MVP 리조트', '#1d9e75', DIVE_MAP_EXP),
   countLike('expcoupon', '상급 EXP 교환권', '상급 EXP', '상급 EXP 교환권', '#378add', SUPER_EXP_COUPON, 'carry'),
   { ...countLike('blueberry', '블루베리 농장 입장권', '블루베리', '블루베리 농장', '#7f77dd', BLUEBERRY_EXP, 'rescale'), tiered: true },

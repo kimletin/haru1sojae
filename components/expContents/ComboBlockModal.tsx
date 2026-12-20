@@ -149,7 +149,7 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
 
   const min = content ? comboMinLevel(content) : MIN_LEVEL;
 
-  // 시간형(사우나/리조트 · 사막의 함박눈)은 시간과 분을 따로 받는다 — 입력칸의 값(value)은 기존처럼 '시간'을 소수로 적은 글자라
+  // 시간형(사우나/리조트)은 시간과 분을 따로 받는다 — 입력칸의 값(value)은 기존처럼 '시간'을 소수로 적은 글자라
   // 예전에 저장한 노드('1.5')도 그대로 읽힌다. 화면의 시간·분은 그 값에서 매번 풀어 쓴다
   const timeParts = (raw: string) => {
     const n = parseFloat(raw);
