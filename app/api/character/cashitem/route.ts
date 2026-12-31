@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
   try {
     const res = await fetchWithTimeout(
       `https://open.api.nexon.com/maplestory/v1/character/cashitem-equipment?ocid=${encodeURIComponent(ocid)}`,
-      { headers: { 'x-nxopen-api-key': apiKey }, next: { revalidate: 60 } }
+      { headers: { 'x-nxopen-api-key': apiKey }, cache: 'no-store' } // 캐시 안 함 — 옛 값이 한 번 늦게 오던 문제(2026-12-31)
     );
 
     if (!res.ok) {

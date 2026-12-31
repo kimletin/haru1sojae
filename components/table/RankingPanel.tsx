@@ -3,7 +3,7 @@
 import CardHeader from '@/components/ui/CardHeader';
 
 import { EfficiencyItem } from '@/types';
-import ItemName, { isNewItem, type ParkBonus } from '@/components/ui/ItemName';
+import ItemName, { type ParkBonus } from '@/components/ui/ItemName';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 import { rankColor, RankBadge, computeTieRanks } from '@/components/ui/ranking';
 
@@ -35,13 +35,14 @@ export default function RankingPanel({ items, parkBonuses }: Props) {
       <div>
         {ordered.map((item, i) => {
           const isValid = i < valid.length;
-          // New 태그가 붙은 신규 상품은 행 배경을 옅은 주황으로 강조 (효율표와 동일)
-          const rowCls = isNewItem(item.name)
-            ? 'bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/30 border-orange-100 dark:border-orange-900/40'
+          // 한계 수련이 반영된 줄만 옅은 초록(효율표와 같다). 30분 도핑 수련 줄은 이름이 같아 색으로만 구분된다.
+          // 신규 항목은 배경 없이 이름 옆 New 태그로만 알린다(2026-12-31)
+          const rowCls = item.training
+            ? 'bg-emerald-100/70 dark:bg-emerald-900/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border-emerald-200/70 dark:border-emerald-800/60'
             : 'hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-100 dark:border-zinc-700';
           return (
           <div
-            key={item.name}
+            key={item.name + (item.training ? '-training' : '')}
             className={'flex items-center gap-2 px-4 py-1.5 transition-colors border-b ' + rowCls}
           >
             {isValid ? (

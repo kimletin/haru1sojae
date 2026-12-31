@@ -43,12 +43,14 @@ interface Props {
   mpBonus: number;
   onApply: (key: string, amount: string, params: Pick<ComboBlock, 'zone' | 'stage' | 'bonus' | 'sunday' | 'hunt' | 'mobLevel' | 'rare' | 'potion'>) => void;
   onClose: () => void;
+  /** 몬스터파크 요일 버튼 — 캘린더가 날짜로 정해 준다(일요일 칸은 일요일·썬데이, 다른 날은 하나뿐이라 버튼을 그리지 않는다) */
+  mpSundayChoices?: readonly SundayType[];
 }
 
 /** 몬스터파크 하루 입장 횟수 버튼 — 1~7회 */
 const MP_RUNS = [1, 2, 3, 4, 5, 6, 7] as const;
 
-export default function ComboBlockModal({ initialKey, initialAmount, editing, initialBlock: ib, level, huntFrom, beyond, epicBonus, mpBonus, onApply, onClose }: Props) {
+export default function ComboBlockModal({ initialKey, initialAmount, editing, initialBlock: ib, level, huntFrom, beyond, epicBonus, mpBonus, onApply, onClose, mpSundayChoices }: Props) {
   const [key, setKey] = useState(initialKey);
   // 몬스터파크는 버튼으로 고르므로 새로 넣을 때 7회(하루 최대)를 미리 골라 둔다
   const [value, setValue] = useState(initialAmount || (initialKey === MP_KEY ? '7' : ''));
@@ -72,7 +74,8 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
   const [epicZone, setEpicZone] = useState<EpicDungeonZone>(ib?.key === EPIC_KEY && isEpicZone(ib.zone) ? ib.zone : getEpicDungeonZone(level));
   const [mpZone, setMpZone] = useState<string>(ib?.key === MP_KEY && isMpZone(ib.zone) ? ib.zone : getMonsterParkZone(level));
   const [stage, setStage] = useState<number>(ib?.key === EPIC_KEY && ib.stage != null ? ib.stage : 0);
-  const [sunday, setSunday] = useState<SundayType>(ib?.key === MP_KEY && ib.sunday ? ib.sunday : '평일·토');
+  const sundayChoices = mpSundayChoices ?? SUNDAY_TYPES;
+  const [sunday, setSunday] = useState<SundayType>(ib?.key === MP_KEY && ib.sunday && sundayChoices.includes(ib.sunday) ? ib.sunday : sundayChoices[0]);
   // 성장의 비약 — 고치는 중이면 그 노드의 비약, 새로 넣으면 첫 비약
   const [potion, setPotion] = useState<string>(ib?.key === GROWTH_KEY && GROWTH_CHOICES.some(g => g.key === ib.potion) ? ib.potion! : GROWTH_CHOICES[0]?.key ?? '');
   // 보약 칸 — 노드에 적힌 값이 있으면 그것, 없으면(자동) API 값을 채운다. 컨텐츠마다 API 값이 다르다
@@ -287,12 +290,16 @@ export default function ComboBlockModal({ initialKey, initialAmount, editing, in
                     <button key={z.zone} onClick={() => setMpZone(z.zone)} className={zoneBtn(mpZone === z.zone)}>{z.zone}</button>
                   ))}
                 </div>
-                <div className="border-t border-gray-200 dark:border-zinc-700" />
-                <div className="flex gap-1">
-                  {SUNDAY_TYPES.map(t => (
-                    <button key={t} onClick={() => setSunday(t)} className={presetBtn(sunday === t)}>{t}</button>
-                  ))}
-                </div>
+                {sundayChoices.length > 1 && (
+                  <>
+                    <div className="border-t border-gray-200 dark:border-zinc-700" />
+                    <div className="flex gap-1">
+                      {sundayChoices.map(t => (
+                        <button key={t} onClick={() => setSunday(t)} className={presetBtn(sunday === t)}>{t}</button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             )}
             {key && isParamKey(key) && (

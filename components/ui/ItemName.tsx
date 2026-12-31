@@ -34,11 +34,11 @@ const ICON_MAP: Record<string, string> = {
 
 const EPIC_ZONES = ['하이마운틴', '앵글러컴퍼니', '악몽선경', '아우룸 레기스'];
 
-// 한시 판매 상품 — 이름 뒤에 New 태그를 붙이고 효율표 행을 강조한다
+// 신규 항목 — 이름 뒤에 New 태그를 붙인다. 행 배경색은 한계 수련 초록과 겹쳐서 쓰지 않는다(2026-12-31)
 // (2026-11-18 판매 종료로 모멘텀 패스 2종·돋보기 2종을 비웠다. 새 한시 상품이 나오면 여기 추가한다)
 const NEW_ITEMS = new Set<string>(['챌린저스 EXP 패스', '한계 수련', '골드리치의 저금통']);
 
-/** New 태그가 붙는 항목인지 (효율표 행 강조에 재사용) */
+/** 신규 항목인지 — 이름 뒤 New 태그 */
 export function isNewItem(name: string): boolean {
   // 한계 수련은 뒤에 단계가 붙는다(한계 수련 7단계) — 아이콘과 같은 규칙으로 앞부분만 본다
   if (name.startsWith('한계 수련')) return NEW_ITEMS.has('한계 수련');

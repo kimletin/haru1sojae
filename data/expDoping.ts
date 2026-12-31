@@ -195,7 +195,7 @@ export type ExpBonusAuto = Record<string, number>;
 export interface ExpBonusSource {
   world?: string | null;
   charClass?: string | null;
-  /** 보약의 '획득 경험치 n% 증가' 합계 */
+  /** 보약의 사냥 경험치 n% 증가 합계(버닝 스킬 20% 포함) */
   huntExpBonus?: number | null;
   /** 링크 스킬 '엘프의 축복' */
   linkExpBonus?: number | null;

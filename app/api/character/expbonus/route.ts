@@ -138,26 +138,28 @@ export async function GET(req: NextRequest) {
 
   try {
     const headers = { 'x-nxopen-api-key': apiKey };
-    const next = { revalidate: 60 };
+    // 캐시하지 않는다(2026-12-31) — revalidate는 만료 후 첫 요청에 옛 값을 주는 stale-while-revalidate라
+    // 보약 등이 한 번 늦게 바뀌었다. 연타는 클라이언트 1분 쿨다운(REFRESH_COOLDOWN)이 막는다.
+    const cache = 'no-store' as const;
     // 추가 경험치 모달을 채우는 소스를 한 라우트에 모은다 — 라우트를 늘리면 조회 한 번당
     // Vercel 함수 호출이 그만큼 늘어난다. (넥슨 쪽 호출은 늘지만 그건 Vercel 과금 대상이 아니다.)
     const [res, artifactRes, hyperRes, symbolRes] = await Promise.all([
       fetchWithTimeout(
         `https://open.api.nexon.com/maplestory/v1/user/union-raider?ocid=${encodeURIComponent(ocid)}`,
-        { headers, next }
+        { headers, cache }
       ),
       // 아래 것들은 실패해도 공격대원·배치까지 같이 죽이지 않는다
       fetchWithTimeout(
         `https://open.api.nexon.com/maplestory/v1/user/union-artifact?ocid=${encodeURIComponent(ocid)}`,
-        { headers, next }
+        { headers, cache }
       ).catch(() => null),
       fetchWithTimeout(
         `https://open.api.nexon.com/maplestory/v1/character/hyper-stat?ocid=${encodeURIComponent(ocid)}`,
-        { headers, next }
+        { headers, cache }
       ).catch(() => null),
       fetchWithTimeout(
         `https://open.api.nexon.com/maplestory/v1/character/symbol-equipment?ocid=${encodeURIComponent(ocid)}`,
-        { headers, next }
+        { headers, cache }
       ).catch(() => null),
     ]);
 

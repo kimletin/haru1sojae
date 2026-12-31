@@ -6,7 +6,7 @@ export interface MobGroup {
   count: number;
 }
 
-/** 종합 계산(시뮬레이터)에 쌓아 둔 노드 하나. 저장하지 않고 화면 상태로만 둔다(PageClient의 comboBlocks).
+/** 종합 계산기(캘린더)에 넣은 노드 하나. 날짜별로 종합 계산기 슬롯에 브라우저 저장한다(data/comboCalendar.ts).
  *  같은 컨텐츠를 두 번 넣을 수 있어 id로 가른다. amount는 입력칸에 적은 글자 그대로('12.5' · '5000') */
 export interface ComboBlock {
   id: number;
@@ -70,6 +70,9 @@ export interface InputValues {
    *  최종 데미지 감소는 '같은 마릿수를 잡는 데 걸리는 시간'만 늘리고 경험치 총량은 그대로라
    *  시간 축이 없는 이 계산기에는 들어가지 않는다 — 표에서는 늘 7단계가 제일 좋게 나온다. */
   limitTrainingStage: number;
+  /** 주 평균 한계 수련 횟수(회, 0~57). 30일 도핑·성장 플러스 계산에서 7로 나눠 하루치로 쓴다.
+   *  일 평균으로 받다가 소수가 애매해 주 단위로 바꿨다(2026-12-31) */
+  limitTrainingWeekly: number;
   /** 부스터를 쓸 때 밟고 있는 룬의 추가 경험치 % — 부스터 경험치에만 더해진다.
    *  단계 선택이 아니라 숫자인 이유는 이벤트로 룬 경험치가 늘어나는 기간이 있기 때문이다
    *  (기본 100 = 평소의 일반 룬). 구 필드 runeStage는 PageClient.loadPresets가 옮겨 준다. */
@@ -127,4 +130,6 @@ export interface EfficiencyItem {
   priceMeso: number;
   efficiency: number;           // 가성비 (exp/meso)
   ratio: number;                // 가성비 배율 (relative to VIP 사우나)
+  /** 한계 수련이 반영된 줄 — 순위에서 초록 배경. 30분 도핑은 토글로 따로 넣은 줄, 30일 도핑은 일 평균 수련이 들어갈 때 */
+  training?: boolean;
 }

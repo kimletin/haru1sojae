@@ -2,11 +2,12 @@
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { assetSlug } from '@/lib/assetSlug';
-import type { InputValues, MobGroup, ComboBlock } from '@/types';
+import type { InputValues, MobGroup } from '@/types';
 import { calcAllItems, getBoosterBonusPct } from '@/lib/calculator';
 import CharacterInfoModal from '@/components/character/CharacterInfoModal';
 import CharacterDetailModal from '@/components/character/CharacterDetailModal';
 import RankingPanel from '@/components/table/RankingPanel';
+import TrainingLegend from '@/components/table/TrainingLegend';
 import InputSummaryCard from '@/components/table/InputSummaryCard';
 import EfficiencyTab from '@/components/table/EfficiencyTab';
 import ExpInfoTab from '@/components/exp/ExpInfoTab';
@@ -21,8 +22,9 @@ import AdSenseScript from '@/components/ui/AdSenseScript';
 import PrivacyTab from '@/components/privacy/PrivacyTab';
 import CharacterSearchModal, { type CharacterInfo } from '@/components/character/CharacterSearchModal';
 import CharacterCard, { type HistoryPoint, type Ranking } from '@/components/table/CharacterCard';
-import { expBonusAuto, mergeDoping, sumExpDoping } from '@/data/expDoping';
+import { expBonusAuto, mergeDoping, sumExpDoping, isChallengersWorld } from '@/data/expDoping';
 import { SunIcon, MoonIcon, TabIcon } from '@/components/ui/Icons';
+import { moveComboPlan, removeComboPlanAt } from '@/data/comboCalendar';
 import type { CharMeta } from '@/types';
 import { DEFAULT_INPUTS } from '@/data/defaults';
 import { MIN_LEVEL, MAX_LEVEL } from '@/data/levelExp';
@@ -415,8 +417,7 @@ export default function Home() {
     return numSlots;
   };
 
-  // 종합 계산기 노드·버닝 — 저장하지 않고 화면 상태로만 둔다(다른 메뉴로 옮겨 다녀도 남고, 새로고침하면 비워진다)
-  const [comboBlocks, setComboBlocks] = useState<ComboBlock[]>([]);
+  // 종합 계산기 버닝 — 저장하지 않고 화면 상태로만 둔다. 날짜별 계획은 종합 계산기가 브라우저에 따로 저장한다(data/comboCalendar.ts)
   const [comboBeyond, setComboBeyond] = useState(false);
 
   const handleChange = (key: keyof InputValues, value: number | string | boolean | MobGroup[]) => {
@@ -772,6 +773,9 @@ export default function Home() {
   const handleDeleteSlot = (idx: number) => {
     if (numSlots <= 1) return;
 
+    // 그 슬롯의 종합 계산기 계획도 지우고 뒤 슬롯들의 계획을 당긴다(data/comboCalendar.ts)
+    removeComboPlanAt(idx);
+
     // 삭제되는 슬롯의 ocid 캐시 제거 (CharacterCard가 쓰는 실제 키)
     const deletedOcid = charMetas[idx]?.ocid;
     if (deletedOcid) {
@@ -812,6 +816,7 @@ export default function Home() {
 
   const handleReorder = (from: number, to: number) => {
     if (from === to) return;
+    moveComboPlan(from, to); // 종합 계산기 계획도 슬롯과 같이 옮긴다
     const newNames = [...presetNames];
     const newPresets = [...presetsRef.current];
     const [n] = newNames.splice(from, 1);
@@ -846,9 +851,13 @@ export default function Home() {
     try { localStorage.setItem('maple-dark-mode', String(next)); } catch {}
   };
 
+  // 챌린저스 EXP 패스는 챌린저스 월드에서만 산다. 직접 추가한 캐릭터는 월드를 몰라 그대로 보인다
+  const activeMeta = charMetas[activePreset];
+  const challengersWorld = !activeMeta?.ocid || isChallengersWorld(activeMeta.world);
+
   const rankedItems = useMemo(
-    () => calcAllItems(inputs, charMetas[activePreset]?.monsterParkBonus ?? 0),
-    [inputs, charMetas, activePreset]
+    () => calcAllItems(inputs, charMetas[activePreset]?.monsterParkBonus ?? 0, challengersWorld),
+    [inputs, charMetas, activePreset, challengersWorld]
   );
 
   if (!mounted) return <div className="min-h-dvh bg-gray-50 dark:bg-black" />;
@@ -1155,6 +1164,7 @@ export default function Home() {
                     <InputSummaryCard inputs={DEMO_INPUTS} meta={null} />
                   </div>
                 </div>
+                <TrainingLegend />
                 <div className="flex flex-col lg:flex-row gap-4 lg:items-start">
                   <div className="w-full lg:w-[560px] lg:shrink-0">
                     <EfficiencyTab inputs={DEMO_INPUTS} onChange={() => {}} monsterParkBonus={0} />
@@ -1184,10 +1194,11 @@ export default function Home() {
                     <InputSummaryCard inputs={inputs} meta={charMetas[activePreset]} onEditInfo={() => setShowInfoModal(true)} />
                   </div>
                 </div>
-                {/* 하단: 효율표 + 가성비 순위 좌우 (items-start로 각자 자연 높이) */}
+                {/* 하단: 효율표 + 가성비 순위 좌우 (items-start로 각자 자연 높이). 위 한 줄은 초록 줄 범례 */}
+                <TrainingLegend />
                 <div className="flex flex-col lg:flex-row gap-4 lg:items-start">
                   <div className="w-full lg:w-[560px] lg:shrink-0">
-                    <EfficiencyTab inputs={inputs} onChange={handleChange} monsterParkBonus={charMetas[activePreset]?.monsterParkBonus ?? 0} parkBonuses={charMetas[activePreset]?.monsterParkBonuses} />
+                    <EfficiencyTab inputs={inputs} onChange={handleChange} monsterParkBonus={charMetas[activePreset]?.monsterParkBonus ?? 0} parkBonuses={charMetas[activePreset]?.monsterParkBonuses} challengersWorld={challengersWorld} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <RankingPanel items={rankedItems} parkBonuses={charMetas[activePreset]?.monsterParkBonuses} />
@@ -1202,15 +1213,13 @@ export default function Home() {
                     charLevel={inputs.charLevel}
                     monsterLevel={inputs.monsterLevel}
                     monsterParkBonus={charMetas[activePreset]?.monsterParkBonus ?? 0}
-                    monsterParkZone={inputs.monsterParkZone}
+                    monsterParkZone={getMonsterParkZone(inputs.charLevel)}
                     epicDungeonBonus={charMetas[activePreset]?.epicDungeonBonus ?? 0}
                     treasureBonus={charMetas[activePreset]?.treasureBonus ?? 0}
                     boosterBonus={getBoosterBonusPct(inputs)}
                     todayExpRate={todayExpRate}
                     slotKey={activePreset}
                     hasCharacter={numSlots > 0}
-                    comboBlocks={comboBlocks}
-                    onComboBlocksChange={setComboBlocks}
                     comboBeyond={comboBeyond}
                     onComboBeyondChange={setComboBeyond}
                     selected={contentKey}

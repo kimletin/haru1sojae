@@ -161,7 +161,7 @@ export const COMBO_PICKER: readonly ComboPickerItem[] = [
   { key: GROWTH_KEY, short: '성장의 비약', icon: GROWTH_POTIONS[0].icon },
   { key: EPIC_KEY, short: '에픽 던전', icon: '앵글러컴퍼니' },
   { key: MP_KEY, short: '몬스터파크', icon: '몬스터파크' },
-  { key: HUNT_KEY, short: '사냥', icon: '추가 경험치' },
+  // 사냥은 뺐다(2026-12-31, 캘린더 개편 — 사냥 로직을 다시 짤 때까지). 이미 넣은 사냥 노드는 캘린더 계산에서 거른다(data/comboCalendar.ts)
 ];
 
 const EPIC_DATA: Record<EpicDungeonZone, Record<number, EpicDungeonData>> = {

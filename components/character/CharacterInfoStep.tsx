@@ -5,13 +5,13 @@ import { assetSlug } from '@/lib/assetSlug';
 import { epicZoneShortLabel } from '@/data/epicDungeonZones';
 import ExpBonusModal from '@/components/character/ExpBonusModal';
 import { DOPING_DEFAULTS, GEAR_KEYS, sumExpDoping, mergeDoping, pickStoredDoping, type ExpBonusAuto } from '@/data/expDoping';
-import { LIMIT_TRAINING_STAGES, LIMIT_TRAINING_MAX_STAGE } from '@/lib/calculator';
+import { LIMIT_TRAINING_STAGES, LIMIT_TRAINING_MAX_STAGE, LIMIT_TRAINING_WEEKLY_MAX } from '@/lib/calculator';
 import type { InputValues } from '@/types';
 import { DEFAULT_INPUTS, RESET_KEEP_KEYS } from '@/data/defaults';
 import { EPIC_DUNGEON_ZONES, getEpicDungeonZone } from '@/data/epicDungeonZones';
 import { HUNTING_REGIONS, getDefaultHunting, regionMinLevel, regionShortLabel } from '@/data/huntingGrounds';
 import type { HuntingGround } from '@/data/huntingGrounds';
-import { MONSTER_PARK_ZONES, getMonsterParkZone } from '@/data/monsterPark';
+import { getMonsterParkZone } from '@/data/monsterPark';
 import { MASTER_LABEL_MAX } from '@/lib/calculator';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 
@@ -96,13 +96,17 @@ function NumField({ label, value, onChange, unit = '메소', max = 9_999_999_999
 const STEPPER_VALUE_PULL = 'mr-1.5';
 
 // 개수 입력 (라벨 + ▲▼ 버튼, 일 평균 재획과 동일한 형태)
-function StepperField({ label, icon, value, onChange, min = 0, max = 99, unit = '개' }: {
+function StepperField({ label, icon, value, onChange, min = 0, max = 99, unit = '개', tip }: {
   label: string; icon?: string; value: number; onChange: (v: number) => void; min?: number; max?: number; unit?: string;
+  tip?: React.ReactNode; // 넘기면 라벨 우측에 물음표 툴팁이 붙는다(NumField와 같다)
 }) {
   return (
     <div className="flex items-center gap-2 py-0.5">
       {icon && <img src={`/icons/${assetSlug(icon)}.png`} alt="" className="w-6 h-6 lg:w-5 lg:h-5 shrink-0 object-contain" />}
-      <label className="text-[13px] lg:text-xs whitespace-nowrap flex-1 text-gray-700 dark:text-zinc-300">{label}</label>
+      <div className="flex items-center gap-1 flex-1 min-w-0">
+        <label className="text-[13px] lg:text-xs whitespace-nowrap text-gray-700 dark:text-zinc-300">{label}</label>
+        {tip && <TooltipIcon text={tip} />}
+      </div>
       <div className="flex items-center gap-0.5">
         <span className={`text-[13px] lg:text-xs font-semibold text-orange-400 dark:text-orange-300 ${STEPPER_VALUE_PULL}`}>{value}{unit}</span>
         <button onClick={() => onChange(Math.min(max, value + 1))} className={stepBtn}>▲</button>
@@ -316,7 +320,8 @@ export default function CharacterInfoStep({ charName, expBonusAuto = null, initi
 
         {/* 2열: 사냥 정보 + 부스터 + 마스터라벨 + 한계 수련 + 몬스터파크 */}
         <div className="min-w-0 pt-2 border-t border-gray-100 dark:border-zinc-700 lg:pt-0 lg:border-t-0 lg:border-l lg:pl-4">
-          <div>
+          {/* 아래 부스터 칸과는 구분선으로 나눈다(예전엔 바로 밑 추가 경험치 칸이 이 선을 그었다) */}
+          <div className="border-b border-gray-100 dark:border-zinc-700 mb-2 pb-2">
             <p className={sectionLabel}>사냥 정보</p>
             <div className="flex items-center gap-2 py-0.5">
               <img src={`/icons/${assetSlug('소재비')}.png`} alt="" className="w-6 h-6 lg:w-5 lg:h-5 shrink-0 object-contain" />
@@ -333,12 +338,9 @@ export default function CharacterInfoStep({ charName, expBonusAuto = null, initi
                 >▼</button>
               </div>
             </div>
-          </div>
-
-          {/* 추가 경험치 획득량 — 한계 수련 배율이 이 값까지 포함해 곱해진다.
-              입력칸 없이 [수정] 버튼이 여는 이중 모달에서만 정한다 — 항목마다 %가 정해져 있어 직접 적을 이유가
-              없고, 직접 적게 두면 API가 읽어 온 값과 엇갈렸을 때 어느 쪽이 맞는지 알 수 없다. */}
-          <div className="border-b border-gray-100 dark:border-zinc-700 mb-2 pb-2">
+            {/* 추가 경험치 획득량 — 한계 수련 배율이 이 값까지 포함해 곱해진다.
+                입력칸 없이 [수정] 버튼이 여는 이중 모달에서만 정한다 — 항목마다 %가 정해져 있어 직접 적을 이유가
+                없고, 직접 적게 두면 API가 읽어 온 값과 엇갈렸을 때 어느 쪽이 맞는지 알 수 없다. */}
             <div className="flex items-center gap-2 py-0.5">
               <img src={`/icons/${assetSlug('추가 경험치')}.png`} alt="" className="w-5 h-5 shrink-0 object-contain" />
               <span className="flex-1 min-w-0 text-[13px] lg:text-xs whitespace-nowrap text-gray-700 dark:text-zinc-300">추가 경험치</span>
@@ -355,8 +357,25 @@ export default function CharacterInfoStep({ charName, expBonusAuto = null, initi
                 className={'shrink-0 w-[3.125rem] lg:w-[2.625rem] ' + toggleBtn(false)}
               >수정</button>
             </div>
+            {/* 한계 수련 — 290레벨부터 쓸 수 있어 그 아래에선 효율표가 '-'로 나온다.
+                단계표는 LIMIT_TRAINING_STAGES에서 그린다 — 손으로 적으면 수치가 바뀔 때 어긋난다 */}
+            <StepperField label="한계 수련 단계" icon="한계 수련" value={d.limitTrainingStage}
+              onChange={v => set('limitTrainingStage', v)} min={1} max={LIMIT_TRAINING_MAX_STAGE} unit="단계"
+              tip={<>
+                <span className="flex flex-col gap-0.5">
+                  <span className="flex justify-between gap-1 opacity-70">
+                    <span>단계</span><span>최종뎀</span><span>경험치</span>
+                  </span>
+                  {LIMIT_TRAINING_STAGES.map(([rate, dmgCut], i) => (
+                    <span key={i} className="flex justify-between gap-1">
+                      <span>{i + 1}</span><span>-{dmgCut}%</span><span>{rate}배</span>
+                    </span>
+                  ))}
+                </span>
+              </>} />
+            <NumField label="주 평균 한계 수련" icon="한계 수련" unit="회" max={LIMIT_TRAINING_WEEKLY_MAX} width={PCT_FIELD_WIDTH}
+              value={d.limitTrainingWeekly} onChange={v => set('limitTrainingWeekly', v)} />
           </div>
-
           {/* 바로 위 '부스터 사용 시 추가 경험치 획득량'과 이어지는 내용이라 구분선 없이 간격만 둔다 */}
           <div className="mt-2">
             <div className="flex items-center gap-1 mb-1">
@@ -427,50 +446,11 @@ export default function CharacterInfoStep({ charName, expBonusAuto = null, initi
             />
           </div>
 
-          {/* 한계 수련 — 290레벨부터 쓸 수 있어 그 아래에선 효율표가 '-'로 나온다 */}
-          <div className="border-t border-gray-100 dark:border-zinc-700 mt-2 pt-2">
-            <div className="flex items-center gap-1 mb-0.5">
-              <span className="text-xs text-orange-500 dark:text-orange-400 font-bold">한계 수련</span>
-              {/* 단계표는 LIMIT_TRAINING_STAGES에서 그린다 — 손으로 적으면 수치가 바뀔 때 어긋난다 */}
-              <TooltipIcon text={<>
-                <span className="flex flex-col gap-0.5">
-                  <span className="flex justify-between gap-1 opacity-70">
-                    <span>단계</span><span>최종뎀</span><span>경험치</span>
-                  </span>
-                  {LIMIT_TRAINING_STAGES.map(([rate, dmgCut], i) => (
-                    <span key={i} className="flex justify-between gap-1">
-                      <span>{i + 1}</span><span>-{dmgCut}%</span><span>{rate}배</span>
-                    </span>
-                  ))}
-                </span>
-              </>} />
-            </div>
-            <StepperField label="한계 수련 단계" icon="한계 수련" value={d.limitTrainingStage}
-              onChange={v => set('limitTrainingStage', v)} min={1} max={LIMIT_TRAINING_MAX_STAGE} unit="단계" />
-          </div>
+          {/* 한계 수련 단계·1일 평균 횟수는 위 '사냥 정보'로 옮겼다(2026-12-31) */}
+          {/* 몬스터파크는 고르지 않는다 — 캐릭터 레벨로 갈 수 있는 가장 높은 지역(getMonsterParkZone)을 쓴다(2026-12-31) */}
 
-          {/* 2열 끝: 몬스터파크 */}
+          {/* 2열 끝: 에픽 던전 (몬스터파크 칸을 빼며 3열에서 내려왔다) */}
           <div className="border-t border-gray-100 dark:border-zinc-700 mt-2 pt-2">
-            <p className={sectionLabel}>몬스터파크</p>
-            <div className="grid grid-cols-4 gap-1.5 mb-0.5">
-              {MONSTER_PARK_ZONES.map(({ zone, minLevel }) => (
-                <ZoneTile
-                  key={zone}
-                  icon={zone}
-                  label={zone}
-                  active={d.monsterParkZone === zone}
-                  locked={d.charLevel < minLevel}
-                  onClick={() => set('monsterParkZone', zone)}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* 3열: 장소 선택 — 에픽 던전 + 사냥터
-            (데스크톱은 1열 기준 높이 맞춤, 사냥터 목록만 남는 높이를 먹으며 스크롤 / 모바일은 자연 높이) */}
-        <div className="relative min-w-0 pt-2 border-t border-gray-100 dark:border-zinc-700 lg:pt-0 lg:border-t-0 lg:border-l">
-          <div className="flex flex-col lg:absolute lg:inset-0 lg:pl-4">
             <p className={sectionLabel}>에픽 던전</p>
             <div className="grid grid-cols-4 gap-1.5 mb-0.5">
               {EPIC_DUNGEON_ZONES.map(({ zone: val, minLevel: minLv }) => (
@@ -485,7 +465,14 @@ export default function CharacterInfoStep({ charName, expBonusAuto = null, initi
                 />
               ))}
             </div>
-            <p className={sectionLabel + ' border-t border-gray-100 dark:border-zinc-700 mt-2 pt-2'}>사냥터</p>
+          </div>
+        </div>
+
+        {/* 3열: 사냥터
+            (데스크톱은 1열 기준 높이 맞춤, 사냥터 목록만 남는 높이를 먹으며 스크롤 / 모바일은 자연 높이) */}
+        <div className="relative min-w-0 pt-2 border-t border-gray-100 dark:border-zinc-700 lg:pt-0 lg:border-t-0 lg:border-l">
+          <div className="flex flex-col lg:absolute lg:inset-0 lg:pl-4">
+            <p className={sectionLabel}>사냥터</p>
             <div className="grid grid-cols-4 gap-1.5 mb-2">
               {HUNTING_REGIONS.map(r => (
                 <ZoneTile

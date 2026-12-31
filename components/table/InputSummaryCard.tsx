@@ -6,6 +6,7 @@ import { assetSlug } from '@/lib/assetSlug';
 import { canLimitTrain } from '@/lib/calculator';
 
 import type { InputValues, CharMeta } from '@/types';
+import { getMonsterParkZone } from '@/data/monsterPark';
 
 interface Props {
   inputs: InputValues;
@@ -79,7 +80,7 @@ export default function InputSummaryCard({ inputs, meta: _meta, onEditInfo }: Pr
 
         {/* 라벨은 '몬파'로 줄인다 — 지역 이름('울티마 폴리스')이 값으로 들어가는 칸이라
             라벨까지 길면 값이 밀린다. 효율표 항목명에서도 이미 쓰는 축약이다. */}
-        <Cell label="몬파" icon={inputs.monsterParkZone}>{inputs.monsterParkZone}</Cell>
+        <Cell label="몬파" icon={getMonsterParkZone(inputs.charLevel)}>{getMonsterParkZone(inputs.charLevel)}</Cell>
         <Cell label="에픽 던전" icon={inputs.epicDungeonZone}>{epicZoneShortLabel(inputs.epicDungeonZone)}</Cell>
 
         {/* 사냥터 이름이 제일 길다('울티마 폴리스 칼리고 나루터 1') — 한 행을 다 줘서 안 잘리게 */}
