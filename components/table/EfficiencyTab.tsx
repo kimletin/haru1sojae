@@ -1,9 +1,10 @@
 'use client';
 
 import { InputValues } from '@/types';
-import { getBase30MinExp, getBase30DayExp, mepoToMeso, getEpicDungeonStage01Exp, getEpicDungeonStage01Price, getEpicDungeonStage12Exp, getEpicDungeonStage12Price, getVipSaunaExp, getVipSaunaPrice, getChallengersPassExp, getChallengersPassPrice, getGoldrichBankExp, getMonsterParkExp, getVipEfficiency, getMasterLabelPlusExp, getMasterLabelPlusPrice, getLimitTrainingExp, getLimitTrainingPrice, canLimitTrain, getDoping30Tiers, getJungpenPrice, getJungpenMesoName, JUNGPEN_MEPO_NAME } from '@/lib/calculator';
+import { getBase30MinExp, getBase30DayExp, mepoToMeso, getEpicDungeonStage01Exp, getEpicDungeonStage01Price, getEpicDungeonStage12Exp, getEpicDungeonStage12Price, getVipSaunaExp, getVipSaunaPrice, getChallengersPassExp, getChallengersPassPrice, getGoldrichBankExp, getMonsterParkExp, getVipEfficiency, getMasterLabelPlusExp, getMasterLabelPlusPrice, getLimitTrainingExp, getLimitTrainingPrice, canLimitTrain, isDailyTrainingApplied, isTraining30Shown, LIMIT_TRAINING_MIN_LEVEL, getDoping30Tiers, getJungpenPrice, getJungpenMesoName, JUNGPEN_MEPO_NAME } from '@/lib/calculator';
 import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
+import { getMonsterParkZone } from '@/data/monsterPark';
 
 function expPer100M(efficiency: number): React.ReactNode {
   return (
@@ -23,6 +24,8 @@ interface TableRow {
   isEvent?: boolean;
   /** 캐릭터 레벨이 모자라 아직 못 쓰는 항목. 흐리게 + 전 열을 '-'로 표시한다. */
   locked?: boolean;
+  /** 주 평균 한계 수련이 반영된 항목 — 행 배경을 옅은 초록으로 칠한다 */
+  training?: boolean;
   /** 이름 옆 '?' 설명. 계산 기준이 다른 항목에만 단다. */
   tip?: string;
 }
@@ -97,9 +100,11 @@ function EffTable({ title, rows, color = 'green', headerExtra, parkBonuses }: {
         <tbody>
           {rows.map((row, i) => {
             const locked = !!row.locked;
-            // New 태그가 붙은 이벤트 상품은 행 배경을 옅은 주황으로 강조
-            const tagged = isNewItem(row.name);
-            const rowCls = row.isEvent || tagged
+            // 한계 수련이 반영된 항목만 옅은 초록 배경. 신규 항목은 배경 없이 이름 옆 New 태그로만 알린다(2026-12-31)
+            // 다크 hover는 !(important) — globals.css의 '.dark tr:hover'(회색)가 더 세서 초록이 덮였다
+            const rowCls = row.training
+              ? 'bg-emerald-100/70 dark:bg-emerald-900/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60! border-emerald-200/70 dark:border-emerald-800/60'
+              : row.isEvent
               ? 'bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/30 border-orange-100 dark:border-orange-900/40'
               : 'border-gray-50 hover:bg-gray-50 dark:hover:bg-gray-700';
             return (
@@ -132,7 +137,7 @@ function EffTable({ title, rows, color = 'green', headerExtra, parkBonuses }: {
 }
 
 import type { MobGroup } from '@/types';
-import ItemName, { isNewItem, type ParkBonus } from '@/components/ui/ItemName';
+import ItemName, { type ParkBonus } from '@/components/ui/ItemName';
 
 interface Props {
   inputs: InputValues;
@@ -140,9 +145,11 @@ interface Props {
   monsterParkBonus?: number;
   /** 몬파 행 끝 보약 아이콘용 (CharMeta.monsterParkBonuses) */
   parkBonuses?: ParkBonus[] | null;
+  /** 챌린저스 월드 캐릭터인가 — 아니면 챌린저스 EXP 패스 행을 흐리게 '-'로 둔다(살 수 없다) */
+  challengersWorld?: boolean;
 }
 
-export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuses }: Props) {
+export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuses, challengersWorld = true }: Props) {
   const vipEff = getVipEfficiency(inputs);
   const base30 = getBase30MinExp(inputs);
   const base30d = getBase30DayExp(inputs);
@@ -157,16 +164,23 @@ export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuse
   // 상위 티어는 상황에 따라 '상위 단일' 또는 '하위→상위 마진'으로 표시된다 (calculator.tierRow 주석 참고)
   const tiers = getDoping30Tiers(inputs, base30);
 
-  const doping30Rows: TableRow[] = [
-    { name: '추가경험치 50%', ...effRow(base30 * 0.5, inputs.price50) },
-    { name: tiers.exp70.name,   ...effRow(tiers.exp70.exp,   tiers.exp70.priceMeso) },
-    { name: '3배 쿠폰',                  ...effRow(base30 * 2,   inputs.price3x) },
-    { name: tiers.coupon4.name, ...effRow(tiers.coupon4.exp, tiers.coupon4.priceMeso) },
-    { name: '소경축비', ...effRow(base30 * 0.1, inputs.priceSmallBooster) },
-    { name: tiers.booster.name, ...effRow(tiers.booster.exp, tiers.booster.priceMeso) },
+  const doping30 = (base: number, t: ReturnType<typeof getDoping30Tiers>): TableRow[] => [
+    { name: '추가경험치 50%', ...effRow(base * 0.5, inputs.price50) },
+    { name: t.exp70.name,   ...effRow(t.exp70.exp,   t.exp70.priceMeso) },
+    { name: '3배 쿠폰',                  ...effRow(base * 2,   inputs.price3x) },
+    { name: t.coupon4.name, ...effRow(t.coupon4.exp, t.coupon4.priceMeso) },
+    { name: '소경축비', ...effRow(base * 0.1, inputs.priceSmallBooster) },
+    { name: t.booster.name, ...effRow(t.booster.exp, t.booster.priceMeso) },
   ];
+  // 한계 수련을 쓸 수 있으면 원래 6줄 아래에 '수련을 켜고 쓴' 초록 줄 6개를 몰아서 붙인다(이름은 그대로).
+  // 토글로 켜고 끄던 것을 늘 보이게 바꿨다(2026-12-31) — 주 평균 한계 수련 횟수와는 상관없다
+  const base30T = getBase30MinExp(inputs, true);
+  const trained30 = isTraining30Shown(inputs) ? doping30(base30T, getDoping30Tiers(inputs, base30T)) : [];
+  const doping30Rows: TableRow[] = doping30(base30, tiers)
+    .concat(trained30.map(r => ({ ...r, training: true })));
 
-  const doping30dRows: TableRow[] = [
+  const trained = isDailyTrainingApplied(inputs);
+  const doping30dRows: TableRow[] = ([
     { name: '부티크 사냥 칭호',          ...effRow(base30d * 1,    inputs.priceHunterTitle) },
     { name: '혈맹의 반지(메소)', ...effRow(base30d * 0.1, inputs.priceBloodRingMeso) },
     { name: '혈맹의 반지(메포)', ...effRow(base30d * 0.1,  mepoToMeso(5900,  inputs.mesoMarketRate)) },
@@ -174,24 +188,26 @@ export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuse
     { name: '경험치 부스트링(메포)', ...effRow(base30d * 0.15, mepoToMeso(29900, inputs.mesoMarketRate)) },
     { name: getJungpenMesoName(inputs),     ...effRow(base30d * 0.3,  getJungpenPrice(inputs)) },
     { name: JUNGPEN_MEPO_NAME,              ...effRow(base30d * 0.3,  mepoToMeso(49900, inputs.mesoMarketRate)) },
-  ];
+  ] as TableRow[]).map(r => ({ ...r, training: trained }));
 
   const epicName = inputs.epicDungeonZone;
-  const parkZone = inputs.monsterParkZone;
+  const parkZone = getMonsterParkZone(inputs.charLevel); // 고르지 않고 레벨로 정한다
   const parkPrice = mepoToMeso(600, inputs.mesoMarketRate);
   const vipExp   = getVipSaunaExp(inputs.charLevel);
 
+  // 30일 도핑 카드를 없애고 경험치 BM 맨 위로 합쳤다(2026-12-31). 성장 플러스는 같은 기간 도핑 계산이라 정펜 바로 아래에 둔다
   const bmRows: TableRow[] = [
+    ...doping30dRows,
+    { name: '마스터라벨 성장 플러스',    ...effRow(getMasterLabelPlusExp(inputs), getMasterLabelPlusPrice(inputs)), training: trained && inputs.masterLabelCount > 0 },
     { name: epicName + ' 0→1단계', ...effRow(getEpicDungeonStage01Exp(inputs.epicDungeonZone, inputs.charLevel), getEpicDungeonStage01Price(inputs.epicDungeonZone, inputs.mesoMarketRate)) },
     { name: epicName + ' 1→2단계', ...effRow(getEpicDungeonStage12Exp(inputs.epicDungeonZone, inputs.charLevel), getEpicDungeonStage12Price(inputs.epicDungeonZone, inputs.mesoMarketRate)) },
     { name: '몬스터파크(' + parkZone + ') 평일·토',   ...effRow(getMonsterParkExp(parkZone, '평일·토', monsterParkBonus), parkPrice) },
     { name: '몬스터파크(' + parkZone + ') 일요일', ...effRow(getMonsterParkExp(parkZone, '일요일', monsterParkBonus), parkPrice) },
     { name: '몬스터파크(' + parkZone + ') 썬데이', ...effRow(getMonsterParkExp(parkZone, '썬데이', monsterParkBonus), parkPrice) },
-    { name: '마스터라벨 성장 플러스',    ...effRow(getMasterLabelPlusExp(inputs), getMasterLabelPlusPrice(inputs)) },
     // 쓸 수 있을 때만 단계를 붙인다 — Lv.290 미만이거나 수련 지역 밖이면 값이 '-'라,
     // 단계를 적어 두면 그 단계가 안 먹는 것처럼 보인다
     { name: canLimitTrain(inputs) ? `한계 수련 ${inputs.limitTrainingStage}단계` : '한계 수련',
-      ...effRow(getLimitTrainingExp(inputs), getLimitTrainingPrice(inputs.mesoMarketRate)) },
+      ...effRow(getLimitTrainingExp(inputs), getLimitTrainingPrice(inputs.mesoMarketRate)), locked: inputs.charLevel < LIMIT_TRAINING_MIN_LEVEL },
   ];
 
   // 한시 판매 상품 — 상시 BM과 섞여 있으면 "지금 사둘까"와 "늘 쓰는 것"의 판단이 뒤엉켜 표를 나눈다
@@ -201,16 +217,14 @@ export default function EfficiencyTab({ inputs, monsterParkBonus = 0, parkBonuse
     // 여러 번에 걸쳐 쓰는 상품이라 '지금 레벨' 스냅숏이 흔들린다 — 구성품이 전부 캐릭터 레벨로
     // 값이 정해지고, 특히 블루베리는 Lv.270에서 몹 경험치가 오르는 만큼 1장당 경험치가 1.12배로 뛴다.
     // 쓰는 중 레벨이 오르면 실제 획득량은 여기 적힌 값보다 커진다(최소값인 셈).
-    { name: '챌린저스 EXP 패스',      ...effRow(getChallengersPassExp(inputs), getChallengersPassPrice(inputs.waterBottleRate)) },
+    { name: '챌린저스 EXP 패스',      ...effRow(getChallengersPassExp(inputs), getChallengersPassPrice(inputs.waterBottleRate)), locked: !challengersWorld },
     { name: '골드리치의 저금통',      ...effRow(getGoldrichBankExp(inputs), inputs.priceGoldrichBank) },
   ];
 
   return (
     <div className="space-y-4 w-full lg:w-[560px]">
       {/* 각 표 제목 우측 '?' — 계산 기준 설명. 정보 센터 도움말에 있던 항목들을 여기로 옮겼다 */}
-      <EffTable title="경험치 도핑 (30분)" rows={doping30Rows} color="green" />
-
-      <EffTable title="경험치 도핑 (30일)" rows={doping30dRows} color="blue" />
+      <EffTable title="경험치 도핑" rows={doping30Rows} color="green" />
 
       <EffTable title="경험치 BM" rows={bmRows} color="orange" parkBonuses={parkBonuses} headerExtra={<HelpMark>{BM_TIP}</HelpMark>} />
 

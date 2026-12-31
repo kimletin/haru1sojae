@@ -16,7 +16,7 @@ import { MENU_ITEMS, CONTENT_KEYS } from '@/data/contentMenu';
 import { MONSTER_EXP } from '@/data/monsterExp';
 import { boosterExpPerUse, VIP_BOOSTER, FRIGID_PUXILLIAN_CRYSTAL, GOLDRICH_BANK, type BoosterItem } from '@/data/boosterItems';
 import { boosterMultFromPct } from '@/lib/calculator';
-import type { SundayType, ComboBlock } from '@/types';
+import type { SundayType } from '@/types';
 import Num from '@/components/ui/Num';
 import TooltipWrapper from '@/components/ui/TooltipWrapper';
 import { pctNoSign, canShowPct, type ExpTableProps } from '@/components/expContents/shared';
@@ -61,10 +61,7 @@ interface Props {
   /** 선택된 메뉴 키(/cont/<키>). 없거나 모르는 키면 첫 메뉴 */
   selected?: string | null;
   onSelect: (key: string) => void;
-  /** 종합 계산에 쌓아 둔 노드 — 캐릭터 슬롯의 입력값에 저장된다 */
-  comboBlocks: ComboBlock[];
-  onComboBlocksChange: (blocks: ComboBlock[]) => void;
-  /** 종합 계산기의 버닝 BEYOND MAX 켜짐 여부 — 노드와 같이 슬롯의 입력값에 저장된다 */
+  /** 종합 계산기의 버닝 BEYOND MAX 켜짐 여부(저장하지 않는다. 계획은 종합 계산기가 따로 저장한다) */
   comboBeyond: boolean;
   onComboBeyondChange: (beyond: boolean) => void;
 }
@@ -119,7 +116,7 @@ const FARMS: (SubChoice & { minLevel: number; sim: 'blue' | 'meka' })[] = [
 
 export default function ExpContentsTab({
   charLevel, monsterLevel, monsterParkBonus, monsterParkZone, epicDungeonBonus = 0, treasureBonus = 0, todayExpRate, slotKey, hasCharacter = true, boosterBonus = 0,
-  selected: selectedKey, onSelect, comboBlocks, onComboBlocksChange, comboBeyond, onComboBeyondChange,
+  selected: selectedKey, onSelect, comboBeyond, onComboBeyondChange,
 }: Props) {
   // 레벨로 유추하지 않고 사용자가 고른 지역을 그대로 쓴다(효율표와 같은 기준)
   const myParkZone = monsterParkZone;
@@ -333,9 +330,9 @@ export default function ExpContentsTab({
         {/* 표/시뮬레이터 (모바일/태블릿: 세로 스택, 시뮬레이터가 위로 오도록 flex-col-reverse / lg(905px)~: 좌우 배치) */}
         <div className={'flex gap-4 flex-col-reverse items-stretch lg:flex-row lg:items-start ' + (newLayout || selected === 'monsterpark' ? 'lg:flex-row-reverse' : '')}>
         {isCombo ? (
-          // 표가 없는 한 장짜리 — PC에서는 노드가 한 줄에 5개 들어가도록 오른쪽 영역 폭을 다 쓴다
+          // 표가 없는 한 장짜리 — 달력과 그 아래 결과가 오른쪽 영역 폭을 다 쓴다
           <div className="flex-1 min-w-0">
-            <ComboSimulator charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} blocks={comboBlocks} onBlocksChange={onComboBlocksChange} beyond={comboBeyond} onBeyondChange={onComboBeyondChange} epicBonus={epicDungeonBonus} mpBonus={monsterParkBonus} />
+            <ComboSimulator charLevel={charLevel} hasCharacter={hasCharacter} todayExpRate={todayExpRate} slotKey={slotKey} beyond={comboBeyond} onBeyondChange={onComboBeyondChange} epicBonus={epicDungeonBonus} mpBonus={monsterParkBonus} />
           </div>
         ) : isEpic ? (
           <EpicDungeonSection charLevel={charLevel} epicDungeonBonus={epicDungeonBonus} hasCharacter={hasCharacter} />

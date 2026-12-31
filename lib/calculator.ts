@@ -5,7 +5,7 @@ import { CRIMSON_MEKABERRY_EXP } from '@/data/crimsonMekaberry';
 import { BLUEBERRY_EXP } from '@/data/blueberry';
 import { SUPER_EXP_COUPON } from '@/data/superExpCoupon';
 import { MASTER_LABEL_PLUS_PCT } from '@/data/expDoping';
-import { MONSTER_PARK_EXP } from '@/data/monsterPark';
+import { MONSTER_PARK_EXP, getMonsterParkZone } from '@/data/monsterPark';
 // 한계 수련의 '수련 가능 지역'을 레벨에서 구하는 데 쓴다
 import { getDefaultHunting } from '@/data/huntingGrounds';
 import { HAIMOUNTAIN, ANGLER_COMPANY, NIGHTMARE_SANCTUARY, AURUM_REGIS, DUNGEON_METACOIN } from '@/data/epicDungeon';
@@ -83,9 +83,11 @@ export function getHunt30MinExp(inputs: InputValues): number {
   return getHuntingExpCore(inputs.charLevel, getMobs(inputs)) * 240;
 }
 
-/** 30분 사냥 기본 경험치 (배율 적용 전) */
-export function getBase30MinExp(inputs: InputValues): number {
-  const huntExp = getHunt30MinExp(inputs);
+/** 30분 사냥 기본 경험치 (배율 적용 전).
+ *  training=true면 '한계 수련을 켜고 30분 사냥'한 값 — 30분에 동력석 1개(9,000마리)를 쓴다고 본다.
+ *  ⚠️ 부스터 몫에는 수련 배율을 곱하지 않는다(부스터 몹은 수련 배율을 받지 않는다). */
+export function getBase30MinExp(inputs: InputValues, training = false): number {
+  const huntExp = training ? huntExpWithTraining(inputs, getMobs(inputs), 1, 1) : getHunt30MinExp(inputs);
   const groundMobExp = getGroundMobExp(inputs);
   return (
     huntExp +
@@ -98,12 +100,34 @@ export function getBaseDayExp(inputs: InputValues, days: number): number {
   // 사냥을 아예 안 하면(일 평균 재획 0) 부스터를 쓸 몹이 없으므로 기간 도핑 경험치도 0
   if (inputs.dailySessions <= 0) return 0;
   const mobs    = getMobs(inputs);
-  const huntExp = getHuntingExpCore(inputs.charLevel, mobs) * 240 * inputs.dailySessions;
+  // 주 평균 횟수를 하루치로 나눠 쓴다(주 7회 = 하루 1회). 동력석 개수라 소수가 나와도 된다
+  const huntExp = huntExpWithTraining(inputs, mobs, inputs.dailySessions, (inputs.limitTrainingWeekly ?? 0) / 7);
   const groundMobExp = getGroundMobExp(inputs);
   return (
     huntExp +
     groundMobExp * VIP_BOOSTER_MOB_RATE * BOOSTER_SPAWN_COUNT * inputs.booster1day
   ) * days;
+}
+
+/** 한계 수련을 넣은 사냥 경험치(2026-12-31). 30일 도핑은 하루치(재획 횟수·일 평균 수련 횟수),
+ *  30분 도핑의 수련 줄은 30분치(1, 1)로 부른다.
+ *
+ *    (잡는 몹 수)       = (젠당 몹 수) × 240 × (30분 사냥 횟수)
+ *    (수련한 몹 수)     = min(9,000 × (동력석 개수), (잡는 몹 수)) — 수련을 못 쓰면 0
+ *    (사냥 경험치)      = (몹 1마리 경험치) × ((수련한 몹 수) × (단계 배율) + (수련 안 한 몹 수))
+ *
+ *  수련 배율은 '기본 + 아이템·버프로 늘어난 경험치'에 곱해지므로, 이 값에 %를 곱하는 도핑도
+ *  수련한 몹에서는 배율만큼 커진다.
+ *  ⚠️ 부스터 몹은 수련 배율을 받지 않는다 — 부스터 몫에는 곱하지 않는다(호출하는 쪽에서 따로 더한다). */
+function huntExpWithTraining(inputs: InputValues, mobs: ReturnType<typeof getMobs>, sessions: number, stones: number): number {
+  const spawnExp = getHuntingExpCore(inputs.charLevel, mobs);
+  const perSpawn = mobs.reduce((sum, m) => sum + m.count, 0);
+  const totalMobs = perSpawn * 240 * sessions;
+  if (perSpawn <= 0 || totalMobs <= 0) return spawnExp * 240 * sessions;
+  const perMob = spawnExp / perSpawn;
+  const rate = canLimitTrain(inputs) ? (LIMIT_TRAINING_RATES[inputs.limitTrainingStage - 1] ?? 1) : 1;
+  const trained = rate > 1 ? Math.min(LIMIT_TRAINING_CHARGE * Math.max(0, stones), totalMobs) : 0;
+  return perMob * (trained * rate + (totalMobs - trained));
 }
 
 /** 30일 사냥 기본 경험치 (배율 적용 전) */
@@ -171,6 +195,8 @@ export const LIMIT_TRAINING_MIN_LEVEL = 290;
 export const LIMIT_TRAINING_CHARGE = 9_000;
 /** 동력석 1개 가격(메포) — 매일 받는 1개는 공짜라 효율표에서 다루지 않는다(가격 0이면 효율이 무한대) */
 export const LIMIT_TRAINING_MEPO = 1_000;
+/** 주 평균 한계 수련 최대 횟수 — 무료 하루 1개 × 7 + 주당 구매 한도 50개 */
+export const LIMIT_TRAINING_WEEKLY_MAX = 57;
 /** 단계별 효과 (index 0 = 1단계) — [사냥 경험치 배율, 최종 데미지 감소 %] */
 export const LIMIT_TRAINING_STAGES: readonly (readonly [number, number])[] = [
   [1.5, 45], [1.7, 60], [1.9, 70], [2.05, 75], [2.2, 80], [2.35, 85], [2.5, 90],
@@ -195,6 +221,18 @@ export function canLimitTrain(inputs: InputValues): boolean {
   // 수련 지역 밖에서는 쓸 수 없다 — 고른 사냥터가 거기가 아니면 값이 없다
   return inputs.charLevel >= LIMIT_TRAINING_MIN_LEVEL
     && inputs.huntingRegion === getLimitTrainingRegion(inputs.charLevel);
+}
+
+/** 주 평균 한계 수련이 30일 도핑·성장 플러스 계산에 실제로 들어가는가 — 효율표의 초록 배경 기준.
+ *  290 미만·수련 지역 밖·횟수 0이면 숫자가 그대로라 false다. */
+export function isDailyTrainingApplied(inputs: InputValues): boolean {
+  return canLimitTrain(inputs) && (inputs.limitTrainingWeekly ?? 0) > 0;
+}
+
+/** 30분 도핑에 '한계 수련을 켜고 쓴' 줄을 넣는가 — 290 이상·수련 지역이면 늘 넣는다.
+ *  예전엔 토글로 켰다(2026-12-31에 없앰). 주 평균 한계 수련 횟수와는 상관없다(그 30분에 수련을 켠 값이라). */
+export function isTraining30Shown(inputs: InputValues): boolean {
+  return canLimitTrain(inputs);
 }
 
 export function getLimitTrainingExp(inputs: InputValues): number {
@@ -440,7 +478,8 @@ export function getDoping30Tiers(inputs: InputValues, base30: number) {
 }
 
 /** 전체 가성비 아이템 목록 계산 */
-export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0): EfficiencyItem[] {
+/** challengersWorld=false면 챌린저스 EXP 패스를 0으로 둔다 — 챌린저스 월드에서만 살 수 있어 순위에서 '-'로 맨 아래로 간다 */
+export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0, challengersWorld: boolean = true): EfficiencyItem[] {
   const vipEff = getVipEfficiency(inputs);
   const base30 = getBase30MinExp(inputs);
   const base30d = getBase30DayExp(inputs);
@@ -463,7 +502,7 @@ export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0):
   const stage01Price = getEpicDungeonStage01Price(epicDungeonZone, mesoMarketRate);
   const stage12Price = getEpicDungeonStage12Price(epicDungeonZone, mesoMarketRate);
 
-  const parkZone  = inputs.monsterParkZone;
+  const parkZone  = getMonsterParkZone(inputs.charLevel); // 고르지 않고 레벨로 갈 수 있는 가장 높은 지역
   const parkPrice = mepoToMeso(600, mesoMarketRate);
 
   const vipExp   = getVipSaunaExp(charLevel);
@@ -479,14 +518,22 @@ export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0):
   const tierItem = (t: ReturnType<typeof tierRow>) =>
     item(t.name, t.isUpgrade ? '마진' : '30분 도핑', t.exp, t.priceMeso);
 
+  // 30분 도핑 — 토글을 켜면 항목마다 '한계 수련을 켜고 쓴' 줄을 바로 뒤에 하나 더 넣는다(training 표시, 초록)
+  const doping30 = (base: number, t: ReturnType<typeof getDoping30Tiers>) => [
+    item('추가경험치 50%',     '30분 도핑', base * 0.5, inputs.price50),
+    tierItem(t.exp70),
+    item('3배 쿠폰',            '30분 도핑', base * 2,   inputs.price3x),
+    tierItem(t.coupon4),
+    item('소경축비',            '30분 도핑', base * 0.1, inputs.priceSmallBooster),
+    tierItem(t.booster),
+  ];
+  const normal30 = doping30(base30, tiers);
+  const base30T = getBase30MinExp(inputs, true);
+  const trained30 = isTraining30Shown(inputs) ? doping30(base30T, getDoping30Tiers(inputs, base30T)).map(x => ({ ...x, training: true })) : [];
+  const daily = isDailyTrainingApplied(inputs);
+
   const items: EfficiencyItem[] = [
-    // 30분 도핑
-    item('추가경험치 50%',     '30분 도핑', base30 * 0.5, inputs.price50),
-    tierItem(tiers.exp70),
-    item('3배 쿠폰',            '30분 도핑', base30 * 2,   inputs.price3x),
-    tierItem(tiers.coupon4),
-    item('소경축비',            '30분 도핑', base30 * 0.1, inputs.priceSmallBooster),
-    tierItem(tiers.booster),
+    ...normal30.flatMap((x, i) => trained30[i] ? [x, trained30[i]] : [x]),
     // 30일 도핑
     item('부티크 사냥 칭호',           '30일 도핑', base30d * 1,    inputs.priceHunterTitle),
     item('혈맹의 반지(메소)',    '30일 도핑', base30d * 0.1,  inputs.priceBloodRingMeso),
@@ -495,6 +542,8 @@ export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0):
     item('혈맹의 반지(메포)',    '30일 도핑', base30d * 0.1,  bloodRingMetaPrice),
     item('경험치 부스트링(메포)',       '30일 도핑', base30d * 0.15, boostringMetaPrice),
     item(JUNGPEN_MEPO_NAME,               '30일 도핑', base30d * 0.3,  jungpenMetaPrice),
+  ].map(x => (x.category === '30일 도핑' && daily ? { ...x, training: true } : x));
+  items.push(
     // BM
     item(`${epicName} 0→1단계`, 'BM', stage01Exp, stage01Price),
     item(`${epicName} 1→2단계`, 'BM', stage12Exp, stage12Price),
@@ -502,16 +551,16 @@ export function calcAllItems(inputs: InputValues, monsterParkBonus: number = 0):
     item(`몬스터파크(${parkZone}) 일요일`, 'BM', getMonsterParkExp(parkZone, '일요일', monsterParkBonus), parkPrice),
     item(`몬스터파크(${parkZone}) 썬데이`, 'BM', getMonsterParkExp(parkZone, '썬데이', monsterParkBonus), parkPrice),
     item('VIP 사우나',          'BM', vipExp, vipPrice),
-    item('마스터라벨 성장 플러스', 'BM', getMasterLabelPlusExp(inputs), getMasterLabelPlusPrice(inputs)),
+    { ...item('마스터라벨 성장 플러스', 'BM', getMasterLabelPlusExp(inputs), getMasterLabelPlusPrice(inputs)), training: daily && inputs.masterLabelCount > 0 },
     // 한계 수련 — 이름 규칙은 효율표와 같다(쓸 수 있을 때만 단계를 붙인다).
     // 못 쓰는 상태면 exp가 0이라 ratio도 0 → 순위 대신 '-'가 붙고 맨 아래로 간다.
     item(canLimitTrain(inputs) ? `한계 수련 ${inputs.limitTrainingStage}단계` : '한계 수련',
          'BM', getLimitTrainingExp(inputs), getLimitTrainingPrice(mesoMarketRate)),
     // 한시 판매분도 같은 'BM'으로 둔다 — 효율표만 표를 나눠 놓았고 순위는 한 줄로 비교한다
     // (VIP 사우나도 이벤트 BM 표에 있으면서 여기서는 'BM'이다)
-    item('챌린저스 EXP 패스', 'BM', getChallengersPassExp(inputs), getChallengersPassPrice(inputs.waterBottleRate)),
+    item('챌린저스 EXP 패스', 'BM', challengersWorld ? getChallengersPassExp(inputs) : 0, getChallengersPassPrice(inputs.waterBottleRate)),
     item(GOLDRICH_BANK.name, 'BM', getGoldrichBankExp(inputs), inputs.priceGoldrichBank),
-  ];
+  );
 
   return items.sort((a, b) => b.ratio - a.ratio);
 }

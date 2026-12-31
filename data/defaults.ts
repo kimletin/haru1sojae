@@ -39,6 +39,7 @@ export const DEFAULT_INPUTS: InputValues = {
   epicDungeonZone: '하이마운틴',
   monsterParkZone: '세르니움',
   limitTrainingStage: 7,
+  limitTrainingWeekly: 7,  // 동력석은 매일 1개 무료라 보통 주 7회(하루 1회)는 한다
   // 보통 룬을 밟고 쓴다 — 평소 일반 룬이 +100%다(이벤트 기간엔 사용자가 직접 올려 적는다)
   runePct: 100,
   burningPct: 0,

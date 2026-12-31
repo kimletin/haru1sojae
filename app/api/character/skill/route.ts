@@ -18,7 +18,7 @@ export interface SkillBuffResult {
   epicDungeonBonuses: SkillBonusEntry[];
   treasureBonus: number;
   treasureBonuses: SkillBonusEntry[];
-  /** 사냥 중 상시로 붙는 '획득 경험치 n% 증가' 합계 — 추가 경험치 획득량 모달의 '보약' 칸을 채운다 */
+  /** 사냥 중 상시로 붙는 경험치 n% 증가 합계(버닝 스킬 20% 포함) — 추가 경험치 획득량 모달의 '보약' 칸을 채운다 */
   huntExpBonus: number;
   huntExpBonuses: SkillBonusEntry[];
   /** 링크 스킬 '엘프의 축복'의 경험치 획득량 % — 모달의 '메르 링크' 칸 */
@@ -160,12 +160,19 @@ function parseMonsterParkPct(effect: string): number {
   return Math.round(total * 100) / 100;
 }
 
-/** 사냥 경험치 보약 — 「획득 경험치 n.n% 증가」. 소수점이 붙는다(예: 1.5%).
+/** 사냥 경험치 보약 — 「획득 경험치 / 경험치 획득량 / 추가 경험치 n.n% 증가」. 소수점이 붙는다(예: 1.5%).
+ *  같은 효과가 보약마다 다른 순서로 적혀 온다(아이리스의 가호는 「경험치 획득량 30% 증가」).
  *
- *  ⚠️ 몬스터파크·에픽 던전·트레져 헌터 문구와 겹치지 않는다 — 그쪽은 '획득하는 경험치',
- *     '경험치 보상 획득량', '경험치 획득량'이라 '획득 경험치'와 글자가 다르다. 그래도 문구가
- *     또 바뀔 수 있으니 그 셋을 언급한 줄은 아예 건너뛴다(이중으로 더해지는 사고를 막는다). */
-const HUNT_EXP_PCT = /획득 경험치\s*(\d+(?:\.\d+)?)\s*%\s*증가/g;
+ *  ⚠️ 몬스터파크·에픽 던전·트레져 헌터 문구('트레져 헌터 경험치 획득량' 등)와 겹칠 수 있어
+ *     그 셋을 언급한 줄은 아예 건너뛴다(이중으로 더해지는 사고를 막는다).
+ *  ⚠️ 일일퀘스트 「획득 경험치 30%, 획득 심볼 …」은 % 뒤에 '증가'가 바로 붙지 않아 안 잡힌다 — 의도다.
+ *  ⚠️ 메르세데스 링크(엘프의 축복)도 「경험치 획득량」이지만 link-skill 엔드포인트에서 따로 읽어 0차 스킬과 섞이지 않는다. */
+const HUNT_EXP_PCT = /(?:획득 경험치|경험치 획득량|추가 경험치)\s*(\d+(?:\.\d+)?)\s*%\s*증가/g;
+
+/** 버닝 스킬 — skill_effect가 비어서 오므로 이름만 보고 20%로 둔다(보약 칸에 합친다).
+ *  둘 다 있어도 한 번만 더한다. 이름은 띄어쓰기를 지우고 비교한다. */
+const BURNING_SKILL_NAMES = new Set(['버닝BEYONDMAX', '하이퍼버닝MAX']);
+const BURNING_EXP_PCT = 20;
 
 function parseHuntExpPct(effect: string): number {
   let total = 0;
@@ -186,6 +193,7 @@ function parseBonuses(skills: { skill_name: string; skill_effect: string | null;
   const epicDungeonBonuses: SkillBonusEntry[] = [];
   const treasureBonuses: SkillBonusEntry[] = [];
   const huntExpBonuses: SkillBonusEntry[] = [];
+  let burningAdded = false;
 
   for (const skill of skills) {
     const effect = skill.skill_effect ?? '';
@@ -217,7 +225,11 @@ function parseBonuses(skills: { skill_name: string; skill_effect: string | null;
       treasureBonuses.push({ name: skill.skill_name, pct: skillTreasure, icon: skill.skill_icon ?? null });
     }
 
-    const skillHunt = parseHuntExpPct(effect);
+    let skillHunt = parseHuntExpPct(effect);
+    if (!burningAdded && BURNING_SKILL_NAMES.has(squash(skill.skill_name).toUpperCase())) {
+      skillHunt += BURNING_EXP_PCT;
+      burningAdded = true;
+    }
     if (skillHunt > 0) {
       huntExpBonus += skillHunt;
       huntExpBonuses.push({ name: skill.skill_name, pct: skillHunt, icon: skill.skill_icon ?? null });
@@ -267,18 +279,20 @@ export async function GET(req: NextRequest) {
 
   try {
     const headers = { 'x-nxopen-api-key': apiKey };
-    const next = { revalidate: 60 };
+    // 캐시하지 않는다(2026-12-31) — revalidate는 만료 후 첫 요청에 옛 값을 주는 stale-while-revalidate라
+    // 보약 등이 한 번 늦게 바뀌었다. 연타는 클라이언트 1분 쿨다운(REFRESH_COOLDOWN)이 막는다.
+    const cache = 'no-store' as const;
     // 링크 스킬과 추가 grade는 라우트를 따로 두지 않고 여기서 같이 부른다 — 전부 '스킬에서 읽는
     // 보너스'고, 라우트를 늘리면 조회 한 번당 Vercel 함수 호출이 그만큼 늘어난다.
     // (넥슨 쪽 호출은 늘지만 그건 Vercel 과금 대상이 아니다.)
     const [res, linkRes, ...extraRes] = await Promise.all([
-      fetchWithTimeout(skillUrl(ocid, '0'), { headers, next }),
+      fetchWithTimeout(skillUrl(ocid, '0'), { headers, cache }),
       // 아래 것들은 실패해도 보약까지 같이 죽이지 않는다
       fetchWithTimeout(
         `https://open.api.nexon.com/maplestory/v1/character/link-skill?ocid=${encodeURIComponent(ocid)}`,
-        { headers, next }
+        { headers, cache }
       ).catch(() => null),
-      ...EXTRA_GRADES.map(g => fetchWithTimeout(skillUrl(ocid, g), { headers, next }).catch(() => null)),
+      ...EXTRA_GRADES.map(g => fetchWithTimeout(skillUrl(ocid, g), { headers, cache }).catch(() => null)),
     ]);
 
     if (!res.ok) {
